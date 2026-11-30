@@ -39,9 +39,9 @@ function QNShiftedL2PenalizedProblem(
   x::V;
   ∇f::VN1 = nothing,
   y::VN2 = nothing,
-) where {T,V,VN1<:Union{Nothing,V}, VN2<:Union{Nothing,V}}
+) where {T,V,VN1<:Union{Nothing,V},VN2<:Union{Nothing,V}}
 
-  nlp_qn = find_model(QuasiNewtonModel{T, V}, penalty_nlp)
+  nlp_qn = find_model(QuasiNewtonModel{T,V}, penalty_nlp)
   @assert !isnothing(nlp_qn) "Quasi-Newton model not found in the L2PenalizedProblem."
 
   nlp, h = penalty_nlp.model, penalty_nlp.h
@@ -71,7 +71,7 @@ function ShiftedL2PenalizedProblem(
 ) where {T,V,VN1<:Union{Nothing,V},VN2<:Union{Nothing,V}}
 
   # Check for QN
-  isa_quasi_newton = !isnothing(find_model(QuasiNewtonModel{T, V}, penalty_nlp))
+  isa_quasi_newton = !isnothing(find_model(QuasiNewtonModel{T,V}, penalty_nlp))
   isa_quasi_newton && return QNShiftedL2PenalizedProblem(penalty_nlp, x; ∇f = ∇f, y = y)
 
   nlp, h = penalty_nlp.model, penalty_nlp.h
@@ -200,11 +200,13 @@ function shift!(
 }
 
   # Null Hessian shifts behave differently.
-  isa_null_hessian = !isnothing(find_model(NullHessianModel{T, V}, shifted_penalty_nlp.parent))
-  isa_null_hessian && return null_hessian_shift!(shifted_penalty_nlp, x; ∇f = ∇f, y = y, J = J, c = c)
+  isa_null_hessian =
+    !isnothing(find_model(NullHessianModel{T,V}, shifted_penalty_nlp.parent))
+  isa_null_hessian &&
+    return null_hessian_shift!(shifted_penalty_nlp, x; ∇f = ∇f, y = y, J = J, c = c)
 
   # QN shifts behave differently.
-  isa_qn = !isnothing(find_model(QuasiNewtonModel{T, V}, shifted_penalty_nlp.parent))
+  isa_qn = !isnothing(find_model(QuasiNewtonModel{T,V}, shifted_penalty_nlp.parent))
   isa_qn && return qn_shift!(shifted_penalty_nlp, x; ∇f = ∇f, y = y, J = J, c = c)
 
   nlp, h = shifted_penalty_nlp.parent.model, shifted_penalty_nlp.parent.h

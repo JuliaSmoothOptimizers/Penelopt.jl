@@ -1,11 +1,11 @@
-abstract type AbstractSmoothReLU{T, S} end
+abstract type AbstractSmoothReLU{T,S} end
 
 set_penalty!(h::AbstractSmoothReLU, lambda) = (h.lambda = lambda)
 set_smoothing!(h::AbstractSmoothReLU, β) = (h.β = β)
 
 # TODO: add softplus
 
-mutable struct SquarePlus{T, S} <: AbstractSmoothReLU{T, S}
+mutable struct SquarePlus{T,S} <: AbstractSmoothReLU{T,S}
   l::S
   u::S
   z_l::S

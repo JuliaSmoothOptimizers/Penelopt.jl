@@ -241,7 +241,7 @@ function SolverCore.solve!(
 
   primal_tol = max(primal_inf_atol, atol) + max(primal_inf_rtol, rtol) * primal_feas
   bound_tol = max(primal_inf_atol, atol) + max(primal_inf_rtol, rtol) * bound_feas
-  primal_ktol, bound_ktol  = one(primal_tol), one(bound_tol)
+  primal_ktol, bound_ktol = one(primal_tol), one(bound_tol)
 
   # Complementarity
   τ_b = initialize_bound_penalty!(solver)
@@ -256,13 +256,13 @@ function SolverCore.solve!(
 
   # Dual feasibility
   set_solver_specific!(solver.substats, :smooth_obj, fx + px)
-  
+
   compute_ir_gradient!(solver, x)
   initialize_multipliers!(solver)
   dual_feas = least_square_dual_feas!(solver)
   set_multipliers!(solver.subsolver, y)
 
-  dual_tol = max(dual_inf_atol, atol) + max(dual_inf_rtol, rtol) * dual_feas  
+  dual_tol = max(dual_inf_atol, atol) + max(dual_inf_rtol, rtol) * dual_feas
   dual_ktol = min(one(dual_tol), max(μ * dual_feas, dual_tol))
   dual_krtol = T(0)
 
@@ -271,7 +271,11 @@ function SolverCore.solve!(
   set_residuals!(stats, max(primal_feas, bound_feas), dual_feas)
   set_solver_specific!(solver.substats, :compl_feas, compl_feas) # FIXME https://github.com/JuliaSmoothOptimizers/SolverCore.jl/issues/138
 
-  solved = dual_feas ≤ dual_tol && primal_feas ≤ primal_tol && bound_feas ≤ bound_tol && compl_feas ≤ compl_tol
+  solved =
+    dual_feas ≤ dual_tol &&
+    primal_feas ≤ primal_tol &&
+    bound_feas ≤ bound_tol &&
+    compl_feas ≤ compl_tol
 
   ## Initialize penalty parameter
   τ = min(max(norm(solver.y, 1), τ0), τmax)
@@ -462,7 +466,11 @@ function SolverCore.solve!(
       τmin *= 10
     end
 
-    solved = dual_feas ≤ dual_tol && primal_feas ≤ primal_tol && bound_feas ≤ bound_tol && compl_feas ≤ compl_tol
+    solved =
+      dual_feas ≤ dual_tol &&
+      primal_feas ≤ primal_tol &&
+      bound_feas ≤ bound_tol &&
+      compl_feas ≤ compl_tol
 
     # Infeasibility detection
     if stats.iter % infeasible_iter == 0
