@@ -2,6 +2,7 @@ abstract type AbstractSmoothReLU{T,S} end
 
 set_penalty!(h::AbstractSmoothReLU, lambda) = (h.lambda = lambda)
 set_smoothing!(h::AbstractSmoothReLU, β) = (h.β = β)
+get_smoothing(h::AbstractSmoothReLU) = h.β
 
 # TODO: add softplus
 

@@ -52,6 +52,7 @@ NLPModelsModifiers.get_model(nlp::IRPenalizedProblem) = nlp.model
 
 set_penalty!(nlp::IRPenalizedProblem, λ) = set_penalty!(nlp.h, λ)
 set_smoothing!(nlp::IRPenalizedProblem, β) = set_smoothing!(nlp.h, β)
+get_smoothing(nlp::IRPenalizedProblem) = get_smoothing(nlp.h)
 set_scaled_smoothing!(nlp::IRPenalizedProblem, β) = set_smoothing!(nlp, β)
 
 # For the SquarePlus, the complementarity feasibility is scaled by tau / phi^(2.5) where phi is the golden ratio.
