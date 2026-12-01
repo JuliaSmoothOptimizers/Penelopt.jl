@@ -37,6 +37,7 @@ include("linear_algebra/K2.jl")
 include("linear_algebra/workspace.jl")
 include("linear_algebra/mumps.jl")
 include("linear_algebra/lapack.jl")
+include("linear_algebra/lapack_workspace.jl")
 
 include("types/PenalizedProblem.jl")
 include("types/ShiftedPenalizedProblem.jl")
