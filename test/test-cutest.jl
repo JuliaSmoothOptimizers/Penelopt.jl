@@ -48,6 +48,10 @@ function test_problem(
       @test @wrappedallocs(
         solve!(solver, null_model, stats_optimized, atol = 1e-3, rtol = 1e-3, τ0 = 1.0)
       ) == 0
+    elseif linear_solver == :ldlt && T == Float32
+      @test @wrappedallocs(
+        solve!(solver, null_model, stats_optimized, atol = Float32(1e-3), rtol = Float32(1e-3), τ0 = Float32(1.0))
+      ) == 0
     else
       solve!(solver, null_model, stats_optimized, atol = T(1e-3), rtol = T(1e-3), τ0 = T(1.0))
     end
@@ -97,6 +101,10 @@ function test_problem(
     if linear_solver != :mumps && T == Float64
       @test @wrappedallocs(
         solve!(solver, LBFGS_model, stats_optimized, atol = 1e-3, rtol = 1e-3, τ0 = 1.0)
+      ) == 0
+    elseif linear_solver != :mumps && T == Float32
+      @test @wrappedallocs(
+        solve!(solver, LBFGS_model, stats_optimized, atol = Float32(1e-3), rtol = Float32(1e-3), τ0 = Float32(1.0))
       ) == 0
     else
       solve!(solver, LBFGS_model, stats_optimized, atol = T(1e-3), rtol = T(1e-3), τ0 = T(1.0))
@@ -148,6 +156,17 @@ function test_problem(
           atol = 1e-3,
           rtol = 1e-3,
           τ0 = 1.0,
+        )
+      ) == 0
+    elseif linear_solver == :ldlt && T == Float32
+      @test @wrappedallocs(
+        solve!(
+          solver,
+          preprocessed_nlp,
+          stats_optimized,
+          atol = Float32(1e-3),
+          rtol = Float32(1e-3),
+          τ0 = Float32(1.0),
         )
       ) == 0
     else
