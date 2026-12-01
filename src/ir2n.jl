@@ -265,6 +265,7 @@ function SolverCore.solve!(
     Δmod = fhmax - (fk + mks) + max(1, abs(fhmax)) * 10 * eps(T)
 
     ρk = Δmod < 0 ? 0 : Δobj / Δmod
+    ρk = isfinite(Δobj) && isfinite(Δmod) ? ρk : -T(Inf)
 
     ## Check step assumption 3.4
     pos_def_check = Bool(solver.substats.solver_specific[:is_pos_def])
