@@ -202,7 +202,9 @@ function set_primal_regularization!(
   σ::T,
 ) where {T,M1,M2,M3<:SparseSymmetricCOO{T}}
   H = get_H(K)
-  @views H.vals[(end-K.m-K.n+1):(end-K.m)] .+= σ - K.σ
+  @inbounds for k = (N-K.m-K.n+1):(N-K.m)
+    H.vals[k] += σ - K.σ
+  end
   K.σ = σ
 end
 
