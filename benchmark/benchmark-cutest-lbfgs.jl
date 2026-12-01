@@ -49,7 +49,7 @@ solvers = Dict(
         max_time = BENCHMARK_MAX_TIME,
         max_iter = typemax(Int),
         qn_hessian_approximation = :bfgs,
-        linear_solver = :mumps,
+        linear_solver = :auto,
       )
 
       set_solver_specific!(stats, :certified_infeasible, false)
