@@ -94,15 +94,15 @@ function SolverCore.solve!(
   x = reg_nlp.model.meta.x0,
   print_level::Int = 0,
   ms_verbose::Int = 1,
-  ms_tol::T = eps(T)^(0.6),
+  ms_tol::T = eps(T)^(3//5),
   max_time::T = T(30),
   ms_max_iter::Int = 10,
   ms_μα::T = T(0.1),
   ms_μσ::T = T(10),
   ms_α0::T = eps(T),
-  ms_αmin1::T = eps(T)^(0.8),
-  ms_αmin2::T = eps(T)^(0.6),
-  ms_σmax::T = 1 / eps(T)^(0.8),
+  ms_αmin1::T = eps(T)^(4//5),
+  ms_αmin2::T = eps(T)^(3//5),
+  ms_σmax::T = 1 / eps(T)^(4//5),
   ms_accept_descent::Bool = true, # Whether we accept inexact steps that decrease the quadratic model.
   ms_ηC::T = eps(T), # Cauchy decrease acceptance constant, see up_lb_is_pos_def fallback below.
 ) where {T,V,M,H,P}

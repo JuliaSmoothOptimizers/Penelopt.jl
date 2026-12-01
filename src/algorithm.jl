@@ -213,7 +213,7 @@ function SolverCore.solve!(
 
   ## Outer Loop specific arguments
   τmin::T = T(1),
-  τmax::T = eps(T)^(-3/2),
+  τmax::T = eps(T)^(-3//2),
   τ0::T = T(1),
 
   ## Subsolver arguments
