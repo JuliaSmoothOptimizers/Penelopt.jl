@@ -50,6 +50,11 @@ end
   test_cutest(linear_solver = :lapack)
 end
 
+@testset "CUTEst-Auto" begin
+  @test isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) # Check that the extension is not loaded.
+  test_cutest(linear_solver = :auto)
+end
+
 @testset "Errors and warnings" begin
   include("test-errors.jl")
 end

@@ -262,7 +262,8 @@ We refer to the [outputs](outputs.md#console-output) section for an explanation 
     > * `:mumps`: use the [MUMPS](https://mumps-solver.org/index.php?page=doc) package (default).
     > * `:ldlt`: use the [LDLFactorizations.jl](https://github.com/JuliaSmoothOptimizers/LDLFactorizations.jl) package.
     > * `:ma57`: use the HSL routine MA57.
-    > * `:lapack`: use the dense LAPACK routines `sytrf`/`sytrs` (Bunch-Kaufman). Only suitable for small problems.
+    > * `:lapack`: use dense LAPACK routines. Only suitable for small problems.
+    > * `:auto`: performs an automatic choice between LAPACK and MUMPS. If the sum of number of variables and constraints is less than 1000, pick LAPACK and MUMPS otherwise.
     >
     > **NOTE**: Except for the default and lapack, you need to **load** corresponding packages to use each option.
     > * `:ldlt`: Load [LDLFactorizations.jl](https://github.com/JuliaSmoothOptimizers/LDLFactorizations.jl).
