@@ -68,11 +68,11 @@ function test_problem(
   !ignore_bfgs && @testset "BFGS" begin
     stats = L2Penalty(
       nlp,
-      atol = tol,
-      rtol = tol,
+      atol = T(tol),
+      rtol = T(tol),
       qn_hessian_approximation = :bfgs,
       linear_solver = linear_solver,
-      τ0 = 1.0,
+      τ0 = T(1.0),
     )
 
     @test stats.status == expected_status
@@ -118,7 +118,7 @@ function test_problem(
 
   !ignore_exact && @testset "Exact" begin
 
-    stats = L2Penalty(nlp, atol = tol, rtol = tol; linear_solver = linear_solver, τ0 = 1.0)
+    stats = L2Penalty(nlp, atol = T(tol), rtol = T(tol); linear_solver = linear_solver, τ0 = T(1.0))
 
     # Test whether the outputs are well defined
     @test stats.status == expected_status
