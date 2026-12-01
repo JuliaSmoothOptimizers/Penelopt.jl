@@ -106,7 +106,7 @@ function refine!(
     lapack_solve!(workspace, dx) # H*dx = r
     x .+= dx
     k = k + 1
-    solved = norm(dx) <= tol * norm(x)
+    solved = backward_error(workspace, u) <= tol
   end
   return workspace.x
 end
@@ -119,9 +119,7 @@ function factorize!(workspace::PenaltyLAPACKWorkspace)
   set_n_fact!(workspace, get_n_fact(workspace) + 1)
 
   # sytrf info < 0: illegal argument.
-  # sytrf info > 0: D(info, info) is exactly zero, the matrix is singular. The factorization
-  # is complete, so get_inertia still works, but sytrs would divide by zero.
-  if info != 0
+  if info < 0
     set_status!(workspace, :failed)
     return
   end
@@ -207,6 +205,16 @@ function get_inertia(workspace::PenaltyLAPACKWorkspace)
   return inertia
 end
 
-function SolverCore.reset!(workspace::PenaltyLAPACKWorkspace)
-  set_n_fact!(workspace, 0)
+# Componentwise backward error of x as a solution of A*x = u
+#   ω₁ = maxᵢ |rᵢ| / (|A||x| + |u|)ᵢ
+function backward_error(workspace::PenaltyLAPACKWorkspace, u::AbstractVector)
+  # Retrieve workspace
+  x, r = workspace.x, workspace.r
+  A = workspace.M.A
+  ω = zero(eltype(x))
+  for i in eachindex(r)
+    d = sum(abs, @view A[i, :]) * norm(x, Inf) + abs(u[i])
+    ω = max(ω, abs(r[i]) / d)
+  end
+  return ω
 end
