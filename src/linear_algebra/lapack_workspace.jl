@@ -102,12 +102,14 @@ function refine!(
   k = 0
   while k < max_iter && !solved
     residual!(r, H, x, u) # r = u - H*x
+    solved = backward_error(workspace, u) <= tol
+    solved && continue
     dx .= r
     lapack_solve!(workspace, dx) # H*dx = r
     x .+= dx
     k = k + 1
-    solved = backward_error(workspace, u) <= tol
   end
+  solved || residual!(r, H, x, u) # r for the final x, if the loop stopped at max_iter.
   return workspace.x
 end
 
@@ -146,7 +148,7 @@ function solve_system!(workspace::PenaltyLAPACKWorkspace, u::AbstractVector)
   end
 
   refine!(workspace, u)
-  if !all(isfinite, x) || norm(workspace.dx) > sqrt(eps(eltype(x))) * norm(x)
+  if !all(isfinite, x) || backward_error(workspace, u) > sqrt(eps(eltype(x)))
     set_status!(workspace, :failed)
     return
   end
@@ -205,15 +207,24 @@ function get_inertia(workspace::PenaltyLAPACKWorkspace)
   return inertia
 end
 
-# Componentwise backward error of x as a solution of A*x = u
-#   ω₁ = maxᵢ |rᵢ| / (|A||x| + |u|)ᵢ
+# Componentwise backward error of x as a solution of H*x = u
+#   ω₁ = maxᵢ |rᵢ| / (|H||x| + |u|)ᵢ
 function backward_error(workspace::PenaltyLAPACKWorkspace, u::AbstractVector)
   # Retrieve workspace
   x, r = workspace.x, workspace.r
+  buf, H = workspace.dx, get_H(workspace.H)
+
+  buf .= zero(eltype(x))
+  for i in eachindex(H.vals)
+    buf[H.rows[i]] += abs(H.vals[i])
+    (H.rows[i] != H.cols[i]) && (buf[H.cols[i]] += abs(H.vals[i]))
+  end
+
+  norm_x = norm(x, Inf)
   A = workspace.M.A
   ω = zero(eltype(x))
   for i in eachindex(r)
-    d = sum(abs, @view A[i, :]) * norm(x, Inf) + abs(u[i])
+    d = buf[i] * norm_x + abs(u[i])
     ω = max(ω, abs(r[i]) / d)
   end
   return ω
