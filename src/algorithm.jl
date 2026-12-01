@@ -441,11 +441,8 @@ function SolverCore.solve!(
       shift!(solver, x, y = y, c = solver.cn)
     elseif β_old != β # smoothing parameter has changed; update gradient and hessian.
       shift!(solver, x, y = y) #FIXME: we should simply update the gradient and hessian because only beta
+      set_solver_specific!(solver.substats, :smooth_obj, obj(nlp, x)) #FIXME
     end
-
-
-    px = get_ir_obj(solver, x)     # Φ(x;β)
-    set_solver_specific!(solver.substats, :smooth_obj, fx + px)
     z_l, z_u = get_bound_multipliers!(solver, x)
 
     ## Tighten tolerances
