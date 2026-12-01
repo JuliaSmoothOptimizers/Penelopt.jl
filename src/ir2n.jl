@@ -325,7 +325,7 @@ function SolverCore.solve!(
         # Check acceptance w.r.t. the inequality relaxation model
         d∇pks = dot(pgk, s)
         pρk =
-          d∇pks >= 0 ?
+          (d∇pks >= 0 && pk != pkn) ?
           (pk - pkn + max(1, abs(pk)) * 10 * eps(T))/(
             d∇pks + max(1, abs(pk)) * 10 * eps(T)
           ) : zero(T)
