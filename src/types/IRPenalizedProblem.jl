@@ -79,12 +79,10 @@ function get_bound_multipliers!(nlp::IRPenalizedProblem, x; β = nothing)
 end
 
 # Initialize the bound penalty
-# Assuming that z_l = z_u = 1, we choose τ = ||z_l, z_u||_1.
-# Which gives τ = # of finite bounds
+# Assuming that z_l = z_u = 1, we choose τ = ||z_l, z_u||_∞.
+# Which gives τ = 1.
 function initialize_bound_penalty!(nlp::IRPenalizedProblem)
-  l, u = nlp.h.l, nlp.h.u
-  n_finite_bounds = count(isfinite, l) + count(isfinite, u)
-  τ = n_finite_bounds
+  τ = one(eltype(l))
   set_penalty!(nlp, τ)
   return τ
 end
