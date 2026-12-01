@@ -201,9 +201,10 @@ function set_primal_regularization!(
   K::AbstractK2Matrix{T,M1,M2,M3},
   σ::T,
 ) where {T,M1,M2,M3<:SparseSymmetricCOO{T}}
-  H = get_H(K)
-  @inbounds for k = (N-K.m-K.n+1):(N-K.m)
-    H.vals[k] += σ - K.σ
+  H, val = get_H(K), σ - K.σ
+  N = length(H.vals)
+  @inbounds for k = N-K.m-K.n+1:N-K.m
+    H.vals[k] += val
   end
   K.σ = σ
 end
