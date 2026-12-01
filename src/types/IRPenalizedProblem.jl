@@ -82,6 +82,7 @@ end
 # Assuming that z_l = z_u = 1, we choose τ = ||z_l, z_u||_∞.
 # Which gives τ = 1.
 function initialize_bound_penalty!(nlp::IRPenalizedProblem)
+  l = nlp.h.l
   τ = one(eltype(l))
   set_penalty!(nlp, τ)
   return τ
