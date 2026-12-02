@@ -111,18 +111,11 @@ end
 
 Smoothing of max(0, -s) given by the log barrier of its elastic formulation
 
-    ρ(s; β) = min_{σ > max(0, -s)} σ - β log(σ) - β log(s + σ)   (+ constant),
+    ρ(s; β) = min_{σ} σ - β log(σ) - β log(s + σ),
 
 which has the closed form
 
     ρ(s; β) = (√(s² + 4β²) - s) / 2 - β log((√(s² + 4β²) + 2β) / (4β)).
-
-With μ = λβ and the multiplier z = -λρ'(s; β) ∈ (0, λ), the pair (s, z) satisfies
-
-    s z (λ - z) = μ (λ - 2z),
-
-which behaves like s z = μ when z → 0 and like (-s)(λ - z) = μ when z → λ.
-Unlike `SquarePlus`, ρ is unbounded below: ρ(s; β) ≈ -β log(s / (4β)) for s ≫ β.
 """
 mutable struct LogBarrierPlus{T,S} <: AbstractSmoothReLU{T,S}
   l::S
@@ -137,8 +130,6 @@ smoothrelu(::LogBarrierPlus, s, β) = logbarrierplus(s, β)
 dsmoothrelu(::LogBarrierPlus, s, β) = dlogbarrierplus(s, β)
 d2smoothrelu(::LogBarrierPlus, s, β) = d2logbarrierplus(s, β)
 
-# With r = √(s² + 4β²), the optimal elastic slack is σ = β + (r - s) / 2 and
-# t = s + σ = β + (r + s) / 2. Both are computed with `squareplus` to avoid cancellation.
 function logbarrierplus(s, β)
   iszero(β) && return max(zero(s), -s)
   r = sqrt(s^2 + 4 * β^2)

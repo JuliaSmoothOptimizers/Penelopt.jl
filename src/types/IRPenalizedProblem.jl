@@ -69,7 +69,7 @@ function set_scaled_smoothing!(
   return nlp
 end
 
-# For the LogBarrierPlus, is scaled by tau.
+# For the LogBarrierPlus, the complementarity feasibility is scaled by tau.
 function set_scaled_smoothing!(
   nlp::IRPenalizedProblem{T,S,M,P},
   β,
