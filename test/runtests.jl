@@ -9,7 +9,7 @@ using ADNLPModels,
   SolverCore,
   SparseMatricesCOO
 
-using LinearAlgebra, Random, SparseArrays, Test
+using LinearAlgebra, Quadmath, Random, SparseArrays, Test
 
 import Penelopt:
   solve!, ShiftedCompositeNormL2, ShiftedL2PenalizedProblem, MoreSorensenSolver
@@ -42,12 +42,20 @@ end
 include("test-cutest.jl")
 @testset "CUTEst-default" begin
   @test isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) # Check that the extension is not loaded.
-  test_cutest(linear_solver = :mumps)
+  for T in (Float32, Float64)
+    @testset "CUTEst-default-$(T)" begin
+      test_cutest(linear_solver = :mumps, T = T)
+    end
+  end
 end
 
 @testset "CUTEst-LAPACK" begin
   @test isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) # Check that the extension is not loaded.
-  test_cutest(linear_solver = :lapack)
+    for T in (Float32, Float64)
+    @testset "CUTEst-LAPACK-$(T)" begin
+      test_cutest(linear_solver = :lapack, T = T)
+    end
+  end
 end
 
 @testset "CUTEst-Auto" begin
@@ -69,7 +77,11 @@ end
 
 @testset "CUTEst-LDLFactorizations" begin
   @test !isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt))
-  test_cutest(linear_solver = :ldlt)
+  for T in (Float32, Float64, Float128)
+    @testset "CUTEst-LDLFactorizations-$(T)" begin
+      test_cutest(linear_solver = :ldlt, T = T)
+    end
+  end
 end
 
 # HSL.jl is always installed for the tests, but MA57 is only functional when a
