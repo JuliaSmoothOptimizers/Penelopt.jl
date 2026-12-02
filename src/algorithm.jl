@@ -36,7 +36,9 @@ shifted constraints, see [Fixed Variables](@ref) and [Shifted Constraints](@ref)
 # Keyword arguments
 These options determine the size of the workspace and can only be passed here, not to `solve!`:
 - `r2n_m_monotone::Int = 12`: non-monotone memory of the inner (R2N) solver;
-- `linear_solver::Symbol = :mumps`: linear solver used for step computations.
+- `linear_solver::Symbol = :mumps`: linear solver used for step computations;
+- `smooth_relu::Symbol = :squareplus`: smoothing of the bound penalty, `:squareplus`
+  or `:logbarrier` (log barrier of the elastic formulation).
 
 See [Options Reference](@ref) for details.
 """
@@ -44,6 +46,7 @@ function L2PenaltySolver(
   nlp::AbstractNLPModel{T,V};
   r2n_m_monotone::Int = 12,
   linear_solver::Symbol = :mumps,
+  smooth_relu::Symbol = :squareplus,
 ) where {T,V}
   x0 = nlp.meta.x0
   x, xn, s, s0 = similar(x0), similar(x0), similar(x0), zero(x0)
@@ -53,7 +56,8 @@ function L2PenaltySolver(
   y = similar(x0, nlp.meta.ncon)
   ∇fk = similar(x0)
 
-  penalty_subproblem = nlp |> IRPenalizedProblem |> L2PenalizedProblem # f(x) + τ‖c(x)‖₂
+  ir_nlp = IRPenalizedProblem(nlp; smooth_relu = smooth_relu)
+  penalty_subproblem = ir_nlp |> L2PenalizedProblem # f(x) + τ‖c(x)‖₂
   substats = PenaltyR2NExecutionStats(penalty_subproblem)
   solver = PenaltyR2NSolver(
     penalty_subproblem;
@@ -117,6 +121,7 @@ function L2Penalty(
   nlp::AbstractNLPModel{T,V};
   r2n_m_monotone::Int = 12,
   linear_solver::Symbol = :mumps,
+  smooth_relu::Symbol = :squareplus,
   qn_hessian_approximation::Symbol = :exact,
   qn_mem::Int = 6,
   qn_scaling::Bool = true,
@@ -149,6 +154,7 @@ function L2Penalty(
     preprocessed_nlp;
     r2n_m_monotone = r2n_m_monotone,
     linear_solver = linear_solver,
+    smooth_relu = smooth_relu,
   )
   stats = PeneloptExecutionStats(preprocessed_nlp)
 
@@ -169,7 +175,7 @@ Solve `nlp` with the preallocated `solver`, writing the results in `stats`
 the same dimensions as `nlp`.
 
 All keyword arguments of [`L2Penalty`](@ref) are accepted, except `r2n_m_monotone`,
-`linear_solver` and the `qn_*` options, which must be set when constructing
+`linear_solver`, `smooth_relu` and the `qn_*` options, which must be set when constructing
 the solver or the model. See [Options Reference](@ref).
 
 Call `SolverCore.reset!(solver)` between two solves to discard the state kept from the previous one.

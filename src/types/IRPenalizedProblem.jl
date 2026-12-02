@@ -26,14 +26,18 @@ mutable struct IRPenalizedProblem{
   meta::NLPModelMeta{T,S}
 end
 
-function IRPenalizedProblem(nlp::AbstractNLPModel{T,S}) where {T,S}
+function IRPenalizedProblem(
+  nlp::AbstractNLPModel{T,S};
+  smooth_relu::Symbol = :squareplus,
+) where {T,S}
   m = nlp.meta
   lvar = fill!(similar(m.lvar), T(-Inf))
   uvar = fill!(similar(m.uvar), T(Inf))
   meta = NLPModelMeta(m; lvar = lvar, uvar = uvar, nnzh = m.nnzh + m.nvar)
   return IRPenalizedProblem(
     nlp,
-    SquarePlus(
+    build_smooth_relu(
+      smooth_relu,
       nlp.meta.lvar,
       nlp.meta.uvar,
       zero(nlp.meta.lvar),
@@ -62,6 +66,15 @@ function set_scaled_smoothing!(
 ) where {T,S,M<:AbstractNLPModel{T,S},P<:SquarePlus{T,S}}
   gr = Base.MathConstants.golden
   set_smoothing!(nlp.h, min(sqrt(gr^5) / nlp.h.lambda * β, 1))
+  return nlp
+end
+
+# For the LogBarrierPlus, is scaled by tau.
+function set_scaled_smoothing!(
+  nlp::IRPenalizedProblem{T,S,M,P},
+  β,
+) where {T,S,M<:AbstractNLPModel{T,S},P<:LogBarrierPlus{T,S}}
+  set_smoothing!(nlp.h, min(β / nlp.h.lambda, 1))
   return nlp
 end
 
