@@ -346,4 +346,18 @@ function test_cutest(; linear_solver::Symbol = mumps, T = Float64)
       T = T,
     )
   end
+
+  # Test a problem without constraints
+  @testset "ROSENBR" begin
+    primal_solution = T[1.0, 1.0]
+    dual_solution = T[]
+    test_problem(
+      "ROSENBR",
+      primal_solution,
+      dual_solution,
+      :first_order;
+      linear_solver = linear_solver,
+      T = T,
+    )
+  end
 end
