@@ -138,3 +138,73 @@ function extrapolate!(
 
   return false
 end
+
+function β_extrapolate!(
+  x::V,
+  solver::L2PenaltySolver{T,V,S,PB},
+  β₂::T,
+  β₁::T,
+) where {T,V,S<:PenaltyR2NSolver,N<:AbstractNLPModel{T,V},PB<:L2PenalizedProblem{T,V,N}}
+
+  # Step 0: Retrieve workspace
+  r2n_solver = solver.subsolver
+  ms_solver, ms_stats = r2n_solver.subsolver, r2n_solver.substats
+  mk = r2n_solver.subpb
+  φ, ψ, nlp = mk.model, mk.h, mk.parent.model
+  y, α = solver.y, ms_stats.solver_specific[:alpha]
+  n, m = nlp.meta.nvar, nlp.meta.ncon
+
+  ir_nlp = find_model(IRPenalizedProblem, solver.subpb)
+  isnothing(ir_nlp) && return false
+  h = ir_nlp.h
+
+  # Step 1: Only extrapolate when the smoothing decreases.
+  (β₁ <= β₂ || iszero(β₁)) && return false
+
+  # Step 2: Solve K p = [g; 0]
+  update_workspace!(ms_solver.workspace, φ.data.H, ψ.A, zero(T), α)
+
+  # [ H  Jᵀ ][px] = [0]
+  # [ J -αI ][py] = [y] 
+  @views ms_solver.u2[(n+1):(n+m)] .= zero(T)
+  @views rhs = ms_solver.u2[1:n]
+  rhs .= zero(T)
+  for i = 1:n
+    if isfinite(h.l[i])                       # ∇Φᵢ ∋ +λ φ'(xᵢ - lᵢ)
+      s = x[i] - h.l[i]
+      rhs[i] += h.lambda * (s / β₁) * d2squareplus(s, β₁)
+    end
+    if isfinite(h.u[i])                       # ∇Φᵢ ∋ -λ φ'(uᵢ - xᵢ)
+      s = h.u[i] - x[i]
+      rhs[i] -= h.lambda * (s / β₁) * d2squareplus(s, β₁)
+    end
+  end
+  solve_linear_system!(ms_solver.workspace, ms_solver.u2)
+  get_solution!(ms_solver.x2, ms_solver.workspace)
+  @views px, py = ms_solver.x2[1:n], ms_solver.x2[(n+1):(n+m)]
+
+  # Step 2.1: Check inertia and safeguard the solution.
+  npos, nzero, nneg = get_inertia(ms_solver.workspace)
+  status = get_status(ms_solver.workspace)
+  if status == :failed || npos != n || nneg != m || nzero != 0
+    return false
+  end
+
+  # Step 3: Compute x_extr = x + (τ₂ - τ₁) ẋ = x + (τ₂ - τ₁) px
+  x_extrap, y_extrap = px, py
+  x_extrap .= x .+ (β₂ - β₁) .* px
+  y_extrap .= y .+ (β₂ - β₁) .* py
+
+  # Step 4: Basic safeguard
+  obj_extrap = obj(nlp, x_extrap)
+  cons!(nlp, x_extrap, solver.cn)
+
+  if obj_extrap < Inf && norm(solver.cn) < Inf
+    solver.x .= x_extrap
+    solver.y .= y_extrap
+    set_solver_specific!(solver.substats, :smooth_obj, obj_extrap)
+    return true
+  end
+
+  return false
+end
