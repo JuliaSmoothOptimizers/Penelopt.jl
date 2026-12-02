@@ -190,18 +190,18 @@ function test_problem(
   finalize(nlp)
 end
 
-function test_cutest(; linear_solver::Symbol = mumps)
-
+function test_cutest(; linear_solver::Symbol = mumps, T = Float64)
   # Test a simple problem
   @testset "BT1" begin
-    primal_solution = [1, 0]
-    dual_solution = [-99.5]
+    primal_solution = T[1, 0]
+    dual_solution = T[-99.5]
     test_problem(
       "BT1",
       primal_solution,
       dual_solution,
       :first_order;
       linear_solver = linear_solver,
+      T = T,
     )
   end
 
