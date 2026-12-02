@@ -33,6 +33,37 @@ end
   finalize(nlp)
 end
 
+@testset "Unsupported floating-point types" begin
+
+  # MUMPS, MA57, LAPACK and BFGS only support Float32 and Float64.
+  nlp = CUTEstModel{Float128}("BT1")
+
+  for solver in (:mumps, :lapack)
+    @test_throws "Penelopt.jl: the linear solver `$(repr(solver))` only supports Float32 and Float64, got Float128." L2Penalty(
+      nlp,
+      linear_solver = solver,
+    )
+  end
+  # :auto picks LAPACK for small problems such as BT1.
+  @test_throws "Penelopt.jl: the linear solver `:lapack` only supports Float32 and Float64, got Float128." L2Penalty(
+    nlp,
+    linear_solver = :auto,
+  )
+  @test_throws "Penelopt.jl: the linear solver `:mumps` only supports Float32 and Float64, got Float128." L2PenaltySolver(
+    nlp,
+  )
+
+  @test_throws "Penelopt.jl: the BFGS approximation (`qn_hessian_approximation = :bfgs`) only supports Float32 and Float64, got Float128." L2Penalty(
+    nlp,
+    qn_hessian_approximation = :bfgs,
+  )
+  @test_throws "Penelopt.jl: the BFGS approximation (`qn_hessian_approximation = :bfgs`) only supports Float32 and Float64, got Float128." CompactBFGSModel(
+    nlp,
+  )
+
+  finalize(nlp)
+end
+
 @testset "Wrong problem type" begin
 
   # Unconstrained problem

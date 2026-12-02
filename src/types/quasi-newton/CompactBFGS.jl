@@ -193,6 +193,12 @@ function Base.push!(op::CompactBFGS{T,V,MT}, s::V, y::V) where {T,V,MT}
 end
 
 function CompactBFGSModel(nlp::AbstractNLPModel{T,S}; kwargs...) where {T,S}
+  # The compact BFGS model relies on LAPACK, which only supports Float32 and Float64
+  if !(T <: LinearAlgebra.BlasReal)
+    error(
+      "Penelopt.jl: the BFGS approximation (`qn_hessian_approximation = :bfgs`) only supports Float32 and Float64, got $(T). Use `qn_hessian_approximation = :exact` or `:null` for other floating-point types.",
+    )
+  end
   op = CompactBFGS(T, nlp.meta.nvar; kwargs...)
   return CompactBFGSModel(nlp.meta, nlp, op)
 end

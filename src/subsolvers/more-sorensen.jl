@@ -56,6 +56,13 @@ function MoreSorensenSolver(
     solver = :mumps
   end
 
+  # Check floating-point type: MUMPS, MA57 and LAPACK only support Float32 and Float64
+  if solver != :ldlt && !(T <: LinearAlgebra.BlasReal)
+    error(
+      "Penelopt.jl: the linear solver `$(repr(solver))` only supports Float32 and Float64, got $(T). Use `linear_solver = :ldlt` (load LDLFactorizations.jl) for other floating-point types.",
+    )
+  end
+
   H = K2(
     n,
     m,
