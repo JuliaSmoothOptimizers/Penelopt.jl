@@ -33,6 +33,21 @@ Therefore, following the Julia syntax, we present each parameter as
 
 Options that should be modified by expert users only are marked as *advanced*.
 
+## Multiple Precision Support
+
+`Float64` and `Float32` problems are fully supported: they work with every `linear_solver` and every `qn_hessian_approximation`.
+For example, with [CUTEst.jl](https://github.com/JuliaSmoothOptimizers/CUTEst.jl):
+```julia
+nlp = CUTEstModel{Float32}("BT1")
+stats = L2Penalty(nlp, atol = 1f-3, rtol = 1f-3)
+```
+Options of type `T` must be given in the precision of the problem: for a `Float32` problem, write `atol = 1f-3` or `atol = Float32(1e-3)`.
+Passing `atol = 1e-3` (a `Float64`) to a `Float32` problem throws a `TypeError`.
+
+!!! tip
+    Other floating-point types, such as `Float128` from [Quadmath.jl](https://github.com/JuliaMath/Quadmath.jl), can be used too if you set `linear_solver = :ldlt` and `qn_hessian_approximation != :bfgs`.
+    MUMPS, MA57, LAPACK and the BFGS approximation, only support `Float32` and `Float64`.
+
 ## Terminology
 
 !!! note "Solver Structure"

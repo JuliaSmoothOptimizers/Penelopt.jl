@@ -51,7 +51,7 @@ end
 
 @testset "CUTEst-LAPACK" begin
   @test isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) # Check that the extension is not loaded.
-    for T in (Float32, Float64)
+  for T in (Float32, Float64)
     @testset "CUTEst-LAPACK-$(T)" begin
       test_cutest(linear_solver = :lapack, T = T)
     end
