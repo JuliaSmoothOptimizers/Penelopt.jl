@@ -357,6 +357,7 @@ function test_cutest(; linear_solver::Symbol = mumps, T = Float64)
       dual_solution,
       :first_order;
       linear_solver = linear_solver,
+      ignore_null_hessian = true,
       T = T,
     )
   end
