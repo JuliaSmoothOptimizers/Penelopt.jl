@@ -205,96 +205,95 @@ function test_cutest(; linear_solver::Symbol = mumps, T = Float64)
     )
   end
 
-    # Test a problem where the function f is unbounded from below
-    @testset "MARATOS" begin
-      primal_solution = T[1, 0]
-      dual_solution = T[0.499999]
-      linear_solver =
-        !isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) ? :ldlt : :mumps
-      test_problem(
-        "MARATOS",
-        primal_solution,
-        dual_solution,
-        :first_order;
-        linear_solver = linear_solver,
-        T = T,
-      )
-    end
+  # Test a problem where the function f is unbounded from below
+  @testset "MARATOS" begin
+    primal_solution = T[1, 0]
+    dual_solution = T[0.499999]
+    linear_solver =
+      !isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) ? :ldlt : :mumps
+    test_problem(
+      "MARATOS",
+      primal_solution,
+      dual_solution,
+      :first_order;
+      linear_solver = linear_solver,
+      T = T,
+    )
+  end
 
-    # Test an infeasible problem
-    @testset "VANDANIUMS" begin
-      if isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt))
-        test_problem("VANDANIUMS", T[], T[], :infeasible, T = T)
-      end
+  # Test an infeasible problem
+  @testset "VANDANIUMS" begin
+    if isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt))
+      test_problem("VANDANIUMS", T[], T[], :infeasible, T = T)
     end
+  end
 
-    # Test a problem that requires the watchdog technique
-    @testset "SSINE" begin
-      # The problem is infeasible but the primal feas is arbitrarily small for some ||x|| -> inf.
-      # Only test that we converge to first order
-      nlp = CUTEstModel{T}("SSINE")
-      stats = L2Penalty(nlp, atol = T(1e-3), rtol = T(0.0), r2n_watchdog_max_iter = 1)
-      @test stats.status in (:first_order, :infeasible)
-    
-      stats = L2Penalty(
-        nlp,
-        atol = T(1e-3),
-        rtol = T(0.0),
-        r2n_watchdog_max_iter = 1,
-        qn_hessian_approximation = :bfgs,
-      )
-      @test stats.status in (:first_order, :infeasible)
-      finalize(nlp)
-    end
+  # Test a problem that requires the watchdog technique
+  @testset "SSINE" begin
+    # The problem is infeasible but the primal feas is arbitrarily small for some ||x|| -> inf.
+    # Only test that we converge to first order
+    nlp = CUTEstModel{T}("SSINE")
+    stats = L2Penalty(nlp, atol = T(1e-3), rtol = T(0.0), r2n_watchdog_max_iter = 1)
+    @test stats.status in (:first_order, :infeasible)
+  
+    stats = L2Penalty(
+      nlp,
+      atol = T(1e-3),
+      rtol = T(0.0),
+      r2n_watchdog_max_iter = 1,
+      qn_hessian_approximation = :bfgs,
+    )
+    @test stats.status in (:first_order, :infeasible)
+    finalize(nlp)
+  end
 
-    # Test a problem with fixed variables
-    @testset "AIRCRFTA" begin
-      primal_solution = T[
-        0.005652720539657081,
-        -0.00653774373397042,
-        -0.0006212466680082355,
-        -0.12333555374458006,
-        -0.0003874221934374081,
-        0.1,
-        0.0,
-        0.0,
-      ]
-      dual_solution = zeros(T, 5)
-      linear_solver =
-        !isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) ? :ldlt : :mumps
-      test_problem(
-        "AIRCRFTA",
-        primal_solution,
-        dual_solution,
-        :first_order;
-        linear_solver = linear_solver,
-        T = T,
-      )
-    end
+  # Test a problem with fixed variables
+  @testset "AIRCRFTA" begin
+    primal_solution = T[
+      0.005652720539657081,
+      -0.00653774373397042,
+      -0.0006212466680082355,
+      -0.12333555374458006,
+      -0.0003874221934374081,
+      0.1,
+      0.0,
+      0.0,
+    ]
+    dual_solution = zeros(T, 5)
+    linear_solver =
+      !isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) ? :ldlt : :mumps
+    test_problem(
+      "AIRCRFTA",
+      primal_solution,
+      dual_solution,
+      :first_order;
+      linear_solver = linear_solver,
+      T = T,
+    )
+  end
 
-    # Test a problem s.t f(x) + tau ||c(x)|| is unbounded for a small tau.
-    @testset "HS56" begin
-      primal_solution = T[
-        2.4,
-        1.2,
-        1.2,
-        0.857071947850131,
-        0.5639426413606289,
-        0.5639426413606289,
-        1.5707963267948966,
-      ]
-      dual_solution = T[0.0, 0.0, 0.0, 1.44]
-      linear_solver =
-        !isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) ? :ldlt : :mumps
-      test_problem(
-        "HS56",
-        primal_solution,
-        dual_solution,
-        :first_order;
-        linear_solver = linear_solver,
-        ignore_null_hessian = true,
-        T = T,
-      )
-    end
+  # Test a problem s.t f(x) + tau ||c(x)|| is unbounded for a small tau.
+  @testset "HS56" begin
+    primal_solution = T[
+      2.4,
+      1.2,
+      1.2,
+      0.857071947850131,
+      0.5639426413606289,
+      0.5639426413606289,
+      1.5707963267948966,
+    ]
+    dual_solution = T[0.0, 0.0, 0.0, 1.44]
+    linear_solver =
+      !isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) ? :ldlt : :mumps
+    test_problem(
+      "HS56",
+      primal_solution,
+      dual_solution,
+      :first_order;
+      linear_solver = linear_solver,
+      ignore_null_hessian = true,
+      T = T,
+    )
   end
 end
