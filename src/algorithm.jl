@@ -241,7 +241,7 @@ function SolverCore.solve!(
 
   primal_tol = max(primal_inf_atol, atol) + max(primal_inf_rtol, rtol) * primal_feas
   bound_tol = max(primal_inf_atol, atol) + max(primal_inf_rtol, rtol) * bound_feas
-  primal_ktol, bound_ktol  = one(primal_tol), one(bound_tol)
+  primal_ktol, bound_ktol = one(primal_tol), one(bound_tol)
 
   # Complementarity
   τ_b = initialize_bound_penalty!(solver)
@@ -256,13 +256,13 @@ function SolverCore.solve!(
 
   # Dual feasibility
   set_solver_specific!(solver.substats, :smooth_obj, fx + px)
-  
+
   compute_ir_gradient!(solver, x)
   initialize_multipliers!(solver)
   dual_feas = least_square_dual_feas!(solver)
   set_multipliers!(solver.subsolver, y)
 
-  dual_tol = max(dual_inf_atol, atol) + max(dual_inf_rtol, rtol) * dual_feas  
+  dual_tol = max(dual_inf_atol, atol) + max(dual_inf_rtol, rtol) * dual_feas
   dual_ktol = min(one(dual_tol), max(μ * dual_feas, dual_tol))
   dual_krtol = T(0)
 
@@ -271,7 +271,11 @@ function SolverCore.solve!(
   set_residuals!(stats, max(primal_feas, bound_feas), dual_feas)
   set_solver_specific!(solver.substats, :compl_feas, compl_feas) # FIXME https://github.com/JuliaSmoothOptimizers/SolverCore.jl/issues/138
 
-  solved = dual_feas ≤ dual_tol && primal_feas ≤ primal_tol && bound_feas ≤ bound_tol && compl_feas ≤ compl_tol
+  solved =
+    dual_feas ≤ dual_tol &&
+    primal_feas ≤ primal_tol &&
+    bound_feas ≤ bound_tol &&
+    compl_feas ≤ compl_tol
 
   ## Initialize penalty parameter
   τ = min(max(norm(solver.y, 1), τ0), τmax)
@@ -378,25 +382,18 @@ function SolverCore.solve!(
 
     ## Update c(x) penalty parameter
     penalty_increase = false
+    τ_old, τ_b_old, β_old = τ, τ_b, get_smoothing(solver)
     if primal_feas > primal_ktol || (dual_ktol ≤ dual_tol && primal_feas > primal_tol)
 
       penalty_increase = true
 
       # Update penalty parameter
-      τ₊ = max(τ + τmin, norm(y, 1))
-      if false # extrapolate!(x, solver, τ₊, τ) # FIXME
-        shift!(solver, x, y = y, c = solver.cn)
-
-        # Subsolver: Do not impose primal decrease
-        primal_decrease = false
-      else
-
-        # Subsolver: Impose primal decrease
-        primal_decrease = true
-      end
-      τ = τ₊
+      τ = max(τ + τmin, norm(y, 1))
       set_penalty!(solver, τ)
       stalled = τ > τmax
+
+      # Subsolver: Impose primal decrease
+      primal_decrease = true
 
       # Subsolver: Activate the aggressive regularization parameter update if sigma is too small
       first_increase = true
@@ -430,13 +427,23 @@ function SolverCore.solve!(
     end
 
     ## Update smoothing parameter
-    compl_ktol = penalty_increase ? compl_ktol_init : max(μ_compl*compl_feas, compl_tol)
+    compl_ktol = penalty_increase ? compl_ktol : max(μ_compl*compl_feas, compl_tol)
     set_scaled_smoothing!(solver, compl_ktol)
-    shift!(solver, x, y = y) #FIXME
-    px = get_ir_obj(solver, x)     # Φ(x;β)
-    set_solver_specific!(solver.substats, :smooth_obj, fx + px)
+
+    ## Extrapolation
+    τ_extrap = extrapolate!(x, solver, τ, τ_old)
+    τ_extrap && (primal_decrease = false)
+
+    β = get_smoothing(solver)
+    β_extrap = β_extrapolate!(x, solver, β, β_old)
+
+    if β_extrap || τ_extrap
+      shift!(solver, x, y = y, c = solver.cn)
+    elseif β_old != β # smoothing parameter has changed; update gradient and hessian.
+      shift!(solver, x, y = y) #FIXME: we should simply update the gradient and hessian because only beta
+      set_solver_specific!(solver.substats, :smooth_obj, obj(nlp, x)) #FIXME
+    end
     z_l, z_u = get_bound_multipliers!(solver, x)
-    # TODO: add extrapolation etc.
 
     ## Tighten tolerances
     if !penalty_increase
@@ -462,7 +469,11 @@ function SolverCore.solve!(
       τmin *= 10
     end
 
-    solved = dual_feas ≤ dual_tol && primal_feas ≤ primal_tol && bound_feas ≤ bound_tol && compl_feas ≤ compl_tol
+    solved =
+      dual_feas ≤ dual_tol &&
+      primal_feas ≤ primal_tol &&
+      bound_feas ≤ bound_tol &&
+      compl_feas ≤ compl_tol
 
     # Infeasibility detection
     if stats.iter % infeasible_iter == 0
@@ -589,6 +600,12 @@ function set_scaled_smoothing!(solver::L2PenaltySolver, β::T) where {T}
   @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
   set_solver_specific!(solver.substats, :compl_ktol, β)
   set_scaled_smoothing!(ir_nlp, β)
+end
+
+function get_smoothing(solver::L2PenaltySolver)
+  ir_nlp = find_model(IRPenalizedProblem, solver.subpb)
+  @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
+  return get_smoothing(ir_nlp)
 end
 
 function get_ir_obj(solver::L2PenaltySolver, x::AbstractVector)

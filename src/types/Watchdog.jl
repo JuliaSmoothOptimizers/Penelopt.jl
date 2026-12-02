@@ -29,7 +29,7 @@ function watchdog_checkpoint(
   m_monotone = 5,
 ) where {T,V}
   # Quasi-Newton constructors behave differently.
-  isa_qn = !isnothing(find_model(QuasiNewtonModel{T, V}, nlp.parent))
+  isa_qn = !isnothing(find_model(QuasiNewtonModel{T,V}, nlp.parent))
   isa_qn && return qn_watchdog_checkpoint(nlp, m_monotone = m_monotone)
 
   φ, ψ = nlp.model, nlp.h
@@ -60,14 +60,14 @@ function qn_watchdog_checkpoint(
   m_monotone = 5,
 ) where {T,V}
 
-  qn_nlp = find_model(QuasiNewtonModel{T, V}, nlp.parent)
+  qn_nlp = find_model(QuasiNewtonModel{T,V}, nlp.parent)
   φ, ψ = nlp.model, nlp.h
   ∇f_model, b_model = φ.data.c, ψ.b
   xk, ∇fk = similar(∇f_model), similar(∇f_model)
   ck, yk = similar(b_model), similar(b_model)
   Hk =
-    (isa(φ.data.H, AbstractLinearOperator) || typeof(qn_nlp) <: NullHessianModel) ? nothing :
-    similar(φ.data.H)
+    (isa(φ.data.H, AbstractLinearOperator) || typeof(qn_nlp) <: NullHessianModel) ?
+    nothing : similar(φ.data.H)
   return watchdog_checkpoint(
     xk,
     ∇fk,
@@ -96,7 +96,7 @@ function save!(
 ) where {T,V}
 
   # Quasi-Newton saves behave differently.
-  isa_qn = !isnothing(find_model(QuasiNewtonModel{T, V}, nlp.parent))
+  isa_qn = !isnothing(find_model(QuasiNewtonModel{T,V}, nlp.parent))
   isa_qn && return qn_save!(checkpoint, nlp, x, y, stats)
 
   φ, ψ = nlp.model, nlp.h
@@ -143,7 +143,7 @@ function fallback!(
 ) where {T,V}
 
   # Quasi-Newton fallbacks behave differently.
-  isa_qn = !isnothing(find_model(QuasiNewtonModel{T, V}, nlp.parent))
+  isa_qn = !isnothing(find_model(QuasiNewtonModel{T,V}, nlp.parent))
   isa_qn && return qn_fallback!(nlp, x, y, checkpoint)
 
   φ = nlp.model

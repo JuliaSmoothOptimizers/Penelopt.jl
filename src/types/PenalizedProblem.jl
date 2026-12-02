@@ -63,4 +63,3 @@ function set_penalty!(nlp::L2PenalizedProblem{T}, τ::T) where {T}
 end
 
 NLPModelsModifiers.get_model(nlp::L2PenalizedProblem) = nlp.model
-

@@ -265,6 +265,7 @@ function SolverCore.solve!(
     Δmod = fhmax - (fk + mks) + max(1, abs(fhmax)) * 10 * eps(T)
 
     ρk = Δmod < 0 ? 0 : Δobj / Δmod
+    ρk = isfinite(Δobj) && isfinite(Δmod) ? ρk : -T(Inf)
 
     ## Check step assumption 3.4
     pos_def_check = Bool(solver.substats.solver_specific[:is_pos_def])
@@ -324,12 +325,12 @@ function SolverCore.solve!(
         # Check acceptance w.r.t. the inequality relaxation model
         d∇pks = dot(pgk, s)
         pρk =
-          d∇pks >= 0 ?
+          (d∇pks >= 0 && pk != pkn) ?
           (pk - pkn + max(1, abs(pk)) * 10 * eps(T))/(
             d∇pks + max(1, abs(pk)) * 10 * eps(T)
           ) : zero(T)
 
-        if (r2n_η3 ≤ fρk < Inf || r2n_η3 ≤ hρk < Inf) && pρk > 0 # Activate watchdog
+        if (r2n_η3 ≤ fρk < Inf || r2n_η3 ≤ hρk < Inf || r2n_η3 ≤ pρk < Inf) # Activate watchdog
           activate!(watchdog_checkpoint)
           save!(watchdog_checkpoint, mk, xk, y, stats)
           watchdog_checkpoint.m_fh_hist .= m_fh_hist
