@@ -223,3 +223,18 @@ julia> solve!(solver, nlp_bfgs, stats)
 !!! danger "Quasi-Newton approximations and preprocessing"
     Apply `remove_fixed_variables` and `remove_constraint_shift` before constructing a quasi-Newton approximation, not after.
     The quasi-Newton approximation is built for whatever problem you pass it; it will not be valid for the original, unpreprocessed problem.
+
+## Multiple Precision Support
+
+Penelopt fully supports problems formulated either in single (`Float32`) or double (`Float64`) precision.
+For example, with [CUTEst.jl](https://github.com/JuliaSmoothOptimizers/CUTEst.jl):
+```julia
+nlp = CUTEstModel{Float32}("BT1")
+stats = L2Penalty(nlp, atol = 1f-3, rtol = 1f-3)
+```
+Note that you must pass each option in the appropriate precision.
+Passing `atol = 1e-3` (a `Float64`) in the example above would throw an error.
+
+!!! tip
+    Other floating-point types, such as quadruple precision (`Float128`) from [Quadmath.jl](https://github.com/JuliaMath/Quadmath.jl), can be used too if you set `linear_solver = :ldlt` and `qn_hessian_approximation != :bfgs`.
+    MUMPS, MA57, LAPACK and the BFGS approximation only support `Float32` and `Float64`.
