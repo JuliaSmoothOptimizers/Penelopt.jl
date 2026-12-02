@@ -10,6 +10,8 @@ function get_linear_solver(
     # LDLFactorizations.jl is loaded through the PeneloptLDLFactorizationsExt extension.
     ext = Base.get_extension(@__MODULE__, :PeneloptLDLFactorizationsExt)
     return "LDLFactorizations.jl v$(pkgversion(ext.LDLFactorizations))"
+  elseif WP <: AbstractLAPACKWorkspace
+    return "LAPACK"
   else
     return ""
   end

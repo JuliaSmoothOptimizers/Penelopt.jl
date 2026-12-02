@@ -39,9 +39,20 @@ end
   include("test-quasi-newton.jl")
 end
 
+include("test-cutest.jl")
 @testset "CUTEst-default" begin
   @test isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) # Check that the extension is not loaded.
-  include("test-cutest.jl")
+  test_cutest(linear_solver = :mumps)
+end
+
+@testset "CUTEst-LAPACK" begin
+  @test isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) # Check that the extension is not loaded.
+  test_cutest(linear_solver = :lapack)
+end
+
+@testset "CUTEst-Auto" begin
+  @test isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt)) # Check that the extension is not loaded.
+  test_cutest(linear_solver = :auto)
 end
 
 @testset "Errors and warnings" begin
@@ -58,7 +69,7 @@ end
 
 @testset "CUTEst-LDLFactorizations" begin
   @test !isnothing(Base.get_extension(Penelopt, :PeneloptLDLFactorizationsExt))
-  include("test-cutest.jl")
+  test_cutest(linear_solver = :ldlt)
 end
 
 # HSL.jl is always installed for the tests, but MA57 is only functional when a

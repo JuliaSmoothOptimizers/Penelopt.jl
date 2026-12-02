@@ -20,54 +20,8 @@ if !LIBHSL_isfunctional()
     finalize(nlp)
   end
 else
-  # `test_problem` is defined in test-cutest.jl.
+
   @testset "CUTEst (MA57)" begin
-    @testset "BT1" begin
-      test_problem("BT1", [1, 0], [-99.5], :first_order; linear_solver = :ma57)
-    end
-
-    @testset "MARATOS" begin
-      test_problem("MARATOS", [1, 0], [0.499999], :first_order; linear_solver = :ma57)
-    end
-
-    @testset "AIRCRFTA" begin
-      primal_solution = [
-        0.005652720539657081,
-        -0.00653774373397042,
-        -0.0006212466680082355,
-        -0.12333555374458006,
-        -0.0003874221934374081,
-        0.1,
-        0.0,
-        0.0,
-      ]
-      test_problem(
-        "AIRCRFTA",
-        primal_solution,
-        zeros(5),
-        :first_order;
-        linear_solver = :ma57,
-      )
-    end
-
-    @testset "HS56" begin
-      primal_solution = [
-        2.4,
-        1.2,
-        1.2,
-        0.857071947850131,
-        0.5639426413606289,
-        0.5639426413606289,
-        1.5707963267948966,
-      ]
-      test_problem(
-        "HS56",
-        primal_solution,
-        [0.0, 0.0, 0.0, 1.44],
-        :first_order;
-        linear_solver = :ma57,
-        ignore_null_hessian = true,
-      )
-    end
+    test_cutest(linear_solver = :ma57)
   end
 end

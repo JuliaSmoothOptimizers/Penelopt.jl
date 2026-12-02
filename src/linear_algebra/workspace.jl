@@ -8,9 +8,11 @@ function construct_workspace(H::M, u1::V, n::Int, m::Int; solver = :mumps) where
     return construct_ma57_workspace(H, u1, n, m)
   elseif solver == :mumps
     return construct_mumps_workspace(H, u1, n, m)
+  elseif solver == :lapack
+    return construct_lapack_workspace(H, u1, n, m)
   else
     error(
-      "Penelopt.jl: unknown linear solver `$(solver)`. Supported values are :mumps, :ldlt and :ma57.",
+      "Penelopt.jl: unknown linear solver `$(solver)`. Supported values are :mumps, :ldlt, :ma57 and :lapack.",
     )
   end
 end
@@ -319,6 +321,9 @@ abstract type AbstractLDLTWorkspace{WP,K2} <: PenaltyDirectWorkspace{WP,K2} end
 
 # MUMPS Misc.
 abstract type AbstractMUMPSWorkspace{WP,K2} <: PenaltyDirectWorkspace{WP,K2} end
+
+# LAPACK Misc.
+abstract type AbstractLAPACKWorkspace{WP,K2} <: PenaltyDirectWorkspace{WP,K2} end
 
 get_n_fact(workspace::PenaltyDirectWorkspace) = workspace._n_fact
 

@@ -27,10 +27,14 @@ function MoreSorensenSolver(
   x2 = zeros(eltype(x0), n+m)
 
   # Check linear solver
-  if solver ∉ (:mumps, :ldlt, :ma57)
-    @warn "Penelopt.jl: unknown linear solver `$(repr(solver))`. Supported values are :mumps, :ldlt and :ma57. Switching to MUMPS..."
+  if solver ∉ (:mumps, :ldlt, :ma57, :lapack, :auto)
+    @warn "Penelopt.jl: unknown linear solver `$(repr(solver))`. Supported values are :mumps, :ldlt, :ma57, :lapack and :auto. Switching to MUMPS..."
     solver = :mumps
   end
+
+  # Automatic choice
+  n + m > 1000 && solver == :auto && (solver = :mumps)
+  n + m <= 1000 && solver == :auto && (solver = :lapack)
 
   # Check for LDLFactorizations
   ldlt_loaded = !isnothing(Base.get_extension(@__MODULE__, :PeneloptLDLFactorizationsExt))
@@ -59,7 +63,7 @@ function MoreSorensenSolver(
     reg_nlp.model.data.σ,
     reg_nlp.h.A,
     reg_nlp.model.data.H;
-    format = solver ∈ [:ma57, :mumps] ? :coo : :csc,
+    format = solver ∈ [:ma57, :mumps, :lapack] ? :coo : :csc,
     int_type = solver == :mumps ? Int32 : Int64,
   )
   workspace = construct_workspace(H, u1, n, m; solver = solver)

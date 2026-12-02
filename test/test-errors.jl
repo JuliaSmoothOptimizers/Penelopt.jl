@@ -19,7 +19,7 @@ end
 
   nlp = CUTEstModel("BT1")
 
-  @test_warn "Penelopt.jl: unknown linear solver `:foo`. Supported values are :mumps, :ldlt and :ma57. Switching to MUMPS..." begin
+  @test_warn "Penelopt.jl: unknown linear solver `:foo`. Supported values are :mumps, :ldlt, :ma57, :lapack and :auto. Switching to MUMPS..." begin
     L2Penalty(nlp, linear_solver = :foo)
   end
   @test_warn "Penelopt.jl: unknown Hessian approximation `:foo`. Supported values are :exact, :bfgs and :null. Switching to :exact..." begin

@@ -86,6 +86,9 @@ function extrapolate!(
   y, α = solver.y, ms_stats.solver_specific[:alpha]
   n, m = nlp.meta.nvar, nlp.meta.ncon
 
+  # With a NullHessianModel, the extrapolation is undefined, so skip it.
+  nlp isa NullHessianModel && return false
+
   # Step 1: Check if extrapolation is needed and update τ₁ if necessary.
   # If ‖y‖₂ < τ₁, then no extrapolation is needed.
   norm_y = norm(y, 2)
