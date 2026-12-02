@@ -22,6 +22,10 @@ if !LIBHSL_isfunctional()
 else
 
   @testset "CUTEst (MA57)" begin
-    test_cutest(linear_solver = :ma57)
+    for T in (Float32, Float64)
+      @testset "CUTEst-MA57-$(T)" begin
+        test_cutest(linear_solver = :ma57, T = T)
+      end
+    end
   end
 end

@@ -99,7 +99,7 @@ function SolverCore.solve!(
   ## Subsolver arguments
   ms_ηC::T = eps(T),
   ms_μσ::T = T(10),
-  ms_σmax::T = 1 / eps(T)^(0.8),
+  ms_σmax::T = 1 / eps(T)^(4//5),
   kwargs...,
 ) where {T,V}
   reset!(stats)
