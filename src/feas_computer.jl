@@ -97,7 +97,8 @@ function initialize_multipliers!(
   # Then, we use a cheap lower bound of ‖K‖∞ by taking the maximum of the absolute values of the entries of K.
   # From the definition of K, the maximum value is the maximum between 
   # I (upper left block), αI (lower right block) and J (upper right block).
-  κ_lb = max(one(T), α, maximum(abs, ψ.A.vals; init = zero(T))) * norm(x1, Inf) / norm(u1, Inf)
+  κ_lb =
+    max(one(T), α, maximum(abs, ψ.A.vals; init = zero(T))) * norm(x1, Inf) / norm(u1, Inf)
   status = get_status(ls_workspace)
   if status != :success || κ_lb > 1 / eps(T)
     α = eps(T)^(4//5)
@@ -112,7 +113,8 @@ function initialize_multipliers!(
     end
   end
 
-  κ_lb = max(one(T), α, maximum(abs, ψ.A.vals; init = zero(T))) * norm(x1, Inf) / norm(u1, Inf)
+  κ_lb =
+    max(one(T), α, maximum(abs, ψ.A.vals; init = zero(T))) * norm(x1, Inf) / norm(u1, Inf)
   status = get_status(ls_workspace)
   if status != :success || κ_lb > 1 / eps(T)
     α = eps(T)^(3//5)
