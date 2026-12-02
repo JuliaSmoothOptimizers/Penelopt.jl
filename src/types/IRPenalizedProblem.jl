@@ -33,8 +33,15 @@ function IRPenalizedProblem(nlp::AbstractNLPModel{T,S}) where {T,S}
   meta = NLPModelMeta(m; lvar = lvar, uvar = uvar, nnzh = m.nnzh + m.nvar)
   return IRPenalizedProblem(
     nlp,
-    SquarePlus(nlp.meta.lvar, nlp.meta.uvar, zero(nlp.meta.lvar), zero(nlp.meta.uvar), one(T), one(T)),
-    meta
+    SquarePlus(
+      nlp.meta.lvar,
+      nlp.meta.uvar,
+      zero(nlp.meta.lvar),
+      zero(nlp.meta.uvar),
+      one(T),
+      one(T),
+    ),
+    meta,
   )
 end
 
@@ -45,10 +52,14 @@ NLPModelsModifiers.get_model(nlp::IRPenalizedProblem) = nlp.model
 
 set_penalty!(nlp::IRPenalizedProblem, λ) = set_penalty!(nlp.h, λ)
 set_smoothing!(nlp::IRPenalizedProblem, β) = set_smoothing!(nlp.h, β)
+get_smoothing(nlp::IRPenalizedProblem) = get_smoothing(nlp.h)
 set_scaled_smoothing!(nlp::IRPenalizedProblem, β) = set_smoothing!(nlp, β)
 
 # For the SquarePlus, the complementarity feasibility is scaled by tau / phi^(2.5) where phi is the golden ratio.
-function set_scaled_smoothing!(nlp::IRPenalizedProblem{T, S, M, P}, β) where{T, S, M <: AbstractNLPModel{T,S}, P <: SquarePlus{T, S}}
+function set_scaled_smoothing!(
+  nlp::IRPenalizedProblem{T,S,M,P},
+  β,
+) where {T,S,M<:AbstractNLPModel{T,S},P<:SquarePlus{T,S}}
   gr = Base.MathConstants.golden
   set_smoothing!(nlp.h, min(sqrt(gr^5) / nlp.h.lambda * β, 1))
   return nlp
@@ -68,12 +79,11 @@ function get_bound_multipliers!(nlp::IRPenalizedProblem, x; β = nothing)
 end
 
 # Initialize the bound penalty
-# Assuming that z_l = z_u = 1, we choose τ = ||z_l, z_u||_1.
-# Which gives τ = # of finite bounds
+# Assuming that z_l = z_u = 1, we choose τ = ||z_l, z_u||_∞.
+# Which gives τ = 1.
 function initialize_bound_penalty!(nlp::IRPenalizedProblem)
-  l, u = nlp.h.l, nlp.h.u
-  n_finite_bounds = count(isfinite, l) + count(isfinite, u)
-  τ = n_finite_bounds
+  l = nlp.h.l
+  τ = one(eltype(l))
   set_penalty!(nlp, τ)
   return τ
 end
@@ -89,21 +99,42 @@ function NLPModels.grad!(nlp::IRPenalizedProblem, x, g; β = nothing)
   return g
 end
 
-function NLPModels.hess_structure!(nlp::IRPenalizedProblem, rows::Vector{Int}, cols::Vector{Int})
-  @views hess_structure!(nlp.model, rows[1:get_nnzh(nlp.model)], cols[1:get_nnzh(nlp.model)])
-  @views rows[get_nnzh(nlp.model)+1:end] .= 1:get_nvar(nlp)
-  @views cols[get_nnzh(nlp.model)+1:end] .= 1:get_nvar(nlp)
+function NLPModels.hess_structure!(
+  nlp::IRPenalizedProblem,
+  rows::Vector{Int},
+  cols::Vector{Int},
+)
+  @views hess_structure!(
+    nlp.model,
+    rows[1:get_nnzh(nlp.model)],
+    cols[1:get_nnzh(nlp.model)],
+  )
+  @views rows[(get_nnzh(nlp.model)+1):end] .= 1:get_nvar(nlp)
+  @views cols[(get_nnzh(nlp.model)+1):end] .= 1:get_nvar(nlp)
   return rows, cols
 end
 
-function NLPModels.hess_coord!(nlp::IRPenalizedProblem, x, y, vals; obj_weight = one(eltype(vals)), β = nothing)
+function NLPModels.hess_coord!(
+  nlp::IRPenalizedProblem,
+  x,
+  y,
+  vals;
+  obj_weight = one(eltype(vals)),
+  β = nothing,
+)
   @views hess_coord!(nlp.model, x, y, vals[1:get_nnzh(nlp.model)]; obj_weight = obj_weight)
-  @views vals[get_nnzh(nlp.model)+1:end] .= zero(eltype(vals))
-  @views add_hess_diag!(nlp.h, x, vals[get_nnzh(nlp.model)+1:end]; β = β)
+  @views vals[(get_nnzh(nlp.model)+1):end] .= zero(eltype(vals))
+  @views add_hess_diag!(nlp.h, x, vals[(get_nnzh(nlp.model)+1):end]; β = β)
   return vals
 end
 
 # Pass to the original model
-NLPModels.cons!(nlp::IRPenalizedProblem, x::AbstractVector, c::AbstractVector) = cons!(nlp.model, x, c)
-NLPModels.jac_structure!(nlp::IRPenalizedProblem, rows::AbstractVector{<:Integer}, cols::AbstractVector{<:Integer}) = jac_structure!(nlp.model, rows, cols)
-NLPModels.jac_coord!(nlp::IRPenalizedProblem, x::AbstractVector, vals::AbstractVector) = jac_coord!(nlp.model, x, vals)
+NLPModels.cons!(nlp::IRPenalizedProblem, x::AbstractVector, c::AbstractVector) =
+  cons!(nlp.model, x, c)
+NLPModels.jac_structure!(
+  nlp::IRPenalizedProblem,
+  rows::AbstractVector{<:Integer},
+  cols::AbstractVector{<:Integer},
+) = jac_structure!(nlp.model, rows, cols)
+NLPModels.jac_coord!(nlp::IRPenalizedProblem, x::AbstractVector, vals::AbstractVector) =
+  jac_coord!(nlp.model, x, vals)
