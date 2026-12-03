@@ -225,7 +225,6 @@ function SolverCore.solve!(
   initialize_constraints!(solver, x) # Compute c(x) and J(x)
   fx = obj(nlp, x)                   # f(x)
   hx = norm(get_constraints(solver)) # ‖c(x)‖₂
-  px = get_ir_obj(solver, x)         # Φ(x; β)
 
   set_iter!(stats, 0)
   rem_eval = max_eval
@@ -246,9 +245,10 @@ function SolverCore.solve!(
   # Complementarity
   τ_b = initialize_bound_penalty!(solver)
   μ_compl = 10 * μ # TODO: add as kwarg
-  compl_ktol_init = min(one(T), max(μ_compl * one(T), max(compl_inf_atol, atol)))
+  compl_ktol_init = one(T) #  min(one(T), max(μ_compl * one(T), max(compl_inf_atol, atol)))
   compl_ktol = compl_ktol_init
   set_scaled_smoothing!(solver, compl_ktol)
+  px = get_ir_obj(solver, x)         # Φ(x; β)
   z_l, z_u = get_bound_multipliers!(solver, x)
 
   compl_feas = kkt_compl_feas!(solver)

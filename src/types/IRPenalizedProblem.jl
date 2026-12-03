@@ -33,7 +33,7 @@ function IRPenalizedProblem(nlp::AbstractNLPModel{T,S}) where {T,S}
   meta = NLPModelMeta(m; lvar = lvar, uvar = uvar, nnzh = m.nnzh + m.nvar)
   return IRPenalizedProblem(
     nlp,
-    SquarePlus(
+    LogSquarePlus(
       nlp.meta.lvar,
       nlp.meta.uvar,
       zero(nlp.meta.lvar),
@@ -55,35 +55,29 @@ set_smoothing!(nlp::IRPenalizedProblem, β) = set_smoothing!(nlp.h, β)
 get_smoothing(nlp::IRPenalizedProblem) = get_smoothing(nlp.h)
 set_scaled_smoothing!(nlp::IRPenalizedProblem, β) = set_smoothing!(nlp, β)
 
-# For the SquarePlus, the complementarity feasibility is scaled by tau / phi^(2.5) where phi is the golden ratio.
+# For the LogSquarePlus, the complementarity feasibility is scaled by tau.
 function set_scaled_smoothing!(
   nlp::IRPenalizedProblem{T,S,M,P},
   β,
-) where {T,S,M<:AbstractNLPModel{T,S},P<:SquarePlus{T,S}}
-  gr = Base.MathConstants.golden
-  set_smoothing!(nlp.h, min(sqrt(gr^5) / nlp.h.lambda * β, 1))
+) where {T,S,M<:AbstractNLPModel{T,S},P<:LogSquarePlus{T,S}}
+  set_smoothing!(nlp.h, min( β / nlp.h.lambda, 1))
   return nlp
 end
 
 function get_bound_multipliers!(nlp::IRPenalizedProblem, x; β = nothing)
   z_l, z_u = nlp.h.z_l, nlp.h.z_u
-
-  z_l .= 0
-  z_u .= 0
-
-  add_l_grad!(nlp.h, x, z_l; β = β)
-  add_u_grad!(nlp.h, x, z_u; β = β)
-
-  z_l .*= -1
   return z_l, z_u
 end
 
-# Initialize the bound penalty
-# Assuming that z_l = z_u = 1, we choose τ = ||z_l, z_u||_∞.
-# Which gives τ = 1.
+# Initialize the bound penalty and multipliers.
 function initialize_bound_penalty!(nlp::IRPenalizedProblem)
-  l = nlp.h.l
-  τ = one(eltype(l))
+  l, u = nlp.h.l, nlp.h.u
+  z_l, z_u = nlp.h.z_l, nlp.h.z_u
+  for i in eachindex(l)
+    z_l[i] = isfinite(l[i]) ? one(eltype(l)) : zero(eltype(l))
+    z_u[i] = isfinite(u[i]) ? one(eltype(l)) : zero(eltype(l))
+  end
+  τ = 10 * max(norm(z_l, Inf), norm(z_u, Inf))
   set_penalty!(nlp, τ)
   return τ
 end

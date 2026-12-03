@@ -278,6 +278,8 @@ function SolverCore.solve!(
     ρk = pos_def_check ? ρk : zero(T)
 
     if r2n_η1 ≤ ρk < Inf
+
+      update_bound_multipliers!(solver, xk, s)
       xk .= xkn
 
       #update functions
@@ -497,4 +499,11 @@ function get_ir_grad!(solver::PenaltyR2NSolver, x::AbstractVector)
   @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
   add_grad!(ir_nlp.h, x, v)
   return v
+end
+
+function update_bound_multipliers!(solver::PenaltyR2NSolver, x::AbstractVector, s::AbstractVector)
+  ir_nlp = find_model(IRPenalizedProblem, solver.subpb.parent)
+  @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
+  update_multipliers!(ir_nlp.h, x, s)
+  return ir_nlp.h.z_l, ir_nlp.h.z_u
 end

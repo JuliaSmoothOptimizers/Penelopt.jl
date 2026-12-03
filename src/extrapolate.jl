@@ -172,11 +172,11 @@ function β_extrapolate!(
   for i = 1:n
     if isfinite(h.l[i])                       # ∇Φᵢ ∋ +λ φ'(xᵢ - lᵢ)
       s = x[i] - h.l[i]
-      rhs[i] += h.lambda * (s / β₁) * d2squareplus(s, β₁)
+      rhs[i] += h.lambda * (s / β₁) * d2logsquareplus(s, β₁)
     end
     if isfinite(h.u[i])                       # ∇Φᵢ ∋ -λ φ'(uᵢ - xᵢ)
       s = h.u[i] - x[i]
-      rhs[i] -= h.lambda * (s / β₁) * d2squareplus(s, β₁)
+      rhs[i] -= h.lambda * (s / β₁) * d2logsquareplus(s, β₁)
     end
   end
   solve_linear_system!(ms_solver.workspace, ms_solver.u2)
