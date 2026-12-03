@@ -23,14 +23,14 @@ jobs:
       CUTEST_SPLIT: ${{ matrix.split }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: julia-actions/setup-julia@latest
         with:
           version: '1'
 
       - name: Use Julia cache
-        uses: julia-actions/cache@v2
+        uses: julia-actions/cache@v3
 
       - name: Instantiate project
         run: |
@@ -47,7 +47,7 @@ jobs:
           '
 
       - name: Upload LBFGS benchmark results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cutest-benchmark-stats-lbfgs-${{ matrix.split }}
           path: benchmark/result
@@ -71,14 +71,14 @@ jobs:
       CUTEST_SPLIT: ${{ matrix.split }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: julia-actions/setup-julia@latest
         with:
           version: '1'
 
       - name: Use Julia cache
-        uses: julia-actions/cache@v2
+        uses: julia-actions/cache@v3
 
       - name: Instantiate project
         run: |
@@ -95,7 +95,7 @@ jobs:
           '
 
       - name: Upload exact-Hessian benchmark results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cutest-benchmark-stats-exact-hessian-${{ matrix.split }}
           path: benchmark/result
@@ -115,17 +115,17 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'run CUTEst benchmark')
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: julia-actions/setup-julia@latest
         with:
           version: '1'
 
       - name: Use Julia cache
-        uses: julia-actions/cache@v2
+        uses: julia-actions/cache@v3
 
       - name: Download current benchmark results
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: cutest-benchmark-stats-*
           path: artifacts/current
@@ -188,7 +188,7 @@ jobs:
           '
 
       - name: Upload benchmark plots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: benchmark-plots
           path: benchmark/result/*.svg
