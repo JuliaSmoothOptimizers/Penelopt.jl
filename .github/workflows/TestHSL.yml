@@ -40,7 +40,7 @@ jobs:
       # Make test/test-hsl.jl fail if MA57 is not functional on this runner.
       PENELOPT_TEST_HSL: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # CUTEst.jl compiles SIF problems with the gfortran found in PATH, which must
       # be the native arm64 one from Homebrew. This must come BEFORE setup-julia so
       # that the Julia installed by setup-julia takes precedence over the juliaup
@@ -55,7 +55,7 @@ jobs:
           echo "LIBRARY_PATH=$SDK/usr/lib" >> "$GITHUB_ENV"
           # Silence "clang: warning: overriding deployment version" from Homebrew's GCC.
           echo "MACOSX_DEPLOYMENT_TARGET=$(sw_vers -productVersion | cut -d. -f1).0" >> "$GITHUB_ENV"
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
           arch: aarch64
