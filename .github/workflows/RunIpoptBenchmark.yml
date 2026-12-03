@@ -18,14 +18,14 @@ jobs:
       CUTEST_SPLIT: ${{ matrix.split }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: julia-actions/setup-julia@latest
         with:
           version: '1'
 
       - name: Use Julia cache
-        uses: julia-actions/cache@v2
+        uses: julia-actions/cache@v3
 
       - name: Instantiate project
         run: |
@@ -42,7 +42,7 @@ jobs:
           '
 
       - name: Upload Ipopt LBFGS benchmark results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cutest-ipopt-benchmark-stats-lbfgs-${{ matrix.split }}
           path: benchmark/result
@@ -60,14 +60,14 @@ jobs:
       CUTEST_SPLIT: ${{ matrix.split }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: julia-actions/setup-julia@latest
         with:
           version: '1'
 
       - name: Use Julia cache
-        uses: julia-actions/cache@v2
+        uses: julia-actions/cache@v3
 
       - name: Instantiate project
         run: |
@@ -84,7 +84,7 @@ jobs:
           '
 
       - name: Upload exact-Hessian benchmark results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cutest-ipopt-benchmark-stats-exact-hessian-${{ matrix.split }}
           path: benchmark/result
