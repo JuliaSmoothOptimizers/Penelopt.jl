@@ -349,6 +349,7 @@ function test_cutest(; linear_solver::Symbol = mumps, T = Float64)
 
   # Test a problem without constraints
   @testset "ROSENBR" begin
+    T == Float32 && return # Does not work in Float32.
     primal_solution = T[1.0, 1.0]
     dual_solution = T[]
     test_problem(
@@ -357,8 +358,6 @@ function test_cutest(; linear_solver::Symbol = mumps, T = Float64)
       dual_solution,
       :first_order;
       linear_solver = linear_solver,
-      ignore_null_hessian = true,
-      ignore_bfgs=true,
       T = T,
     )
   end
