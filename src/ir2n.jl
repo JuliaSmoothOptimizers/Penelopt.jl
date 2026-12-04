@@ -486,14 +486,14 @@ shift!(solver::PenaltyR2NSolver, x::AbstractVector; kwargs...) =
   shift!(solver.subpb, x; kwargs...)
 
 function get_ir_obj(solver::PenaltyR2NSolver, x::AbstractVector)
-  ir_nlp = find_model(IRPenalizedProblem, solver.subpb.parent)
+  ir_nlp = find_model(BarrierProblem, solver.subpb.parent)
   @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
   return obj(ir_nlp.h, x)
 end
 
 function get_ir_grad!(solver::PenaltyR2NSolver, x::AbstractVector)
   v = solver.subpb.model.data.v .= zero(eltype(x)) # Use preallocated buffer
-  ir_nlp = find_model(IRPenalizedProblem, solver.subpb.parent)
+  ir_nlp = find_model(BarrierProblem, solver.subpb.parent)
   @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
   add_grad!(ir_nlp.h, x, v)
   return v

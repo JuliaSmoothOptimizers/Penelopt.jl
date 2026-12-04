@@ -53,7 +53,7 @@ function L2PenaltySolver(
   y = similar(x0, nlp.meta.ncon)
   ∇fk = similar(x0)
 
-  penalty_subproblem = nlp |> IRPenalizedProblem |> L2PenalizedProblem # f(x) + τ‖c(x)‖₂
+  penalty_subproblem = nlp |> BarrierProblem |> L2PenalizedProblem # f(x) + τ‖c(x)‖₂
   substats = PenaltyR2NExecutionStats(penalty_subproblem)
   solver = PenaltyR2NSolver(
     penalty_subproblem;
@@ -222,10 +222,12 @@ function SolverCore.solve!(
   x = solver.x .= x
   y = solver.y
 
+  # Move x to interior of bounds
+  move_to_interior!(solver, x)
+
   initialize_constraints!(solver, x) # Compute c(x) and J(x)
   fx = obj(nlp, x)                   # f(x)
   hx = norm(get_constraints(solver)) # ‖c(x)‖₂
-  px = get_ir_obj(solver, x)         # Φ(x; β)
 
   set_iter!(stats, 0)
   rem_eval = max_eval
@@ -235,21 +237,19 @@ function SolverCore.solve!(
 
   ## Compute Feasibility
 
-  ### c(x) and bounds
+  ### Primal feasibility
   primal_feas = kkt_primal_feas!(solver)
-  bound_feas = kkt_bound_feas!(solver)
 
   primal_tol = max(primal_inf_atol, atol) + max(primal_inf_rtol, rtol) * primal_feas
-  bound_tol = max(primal_inf_atol, atol) + max(primal_inf_rtol, rtol) * bound_feas
-  primal_ktol, bound_ktol = one(primal_tol), one(bound_tol)
+  primal_ktol = one(primal_tol)
 
   # Complementarity
-  τ_b = initialize_bound_penalty!(solver)
-  μ_compl = 10 * μ # TODO: add as kwarg
-  compl_ktol_init = min(one(T), max(μ_compl * one(T), max(compl_inf_atol, atol)))
+  μ_compl = T(0.1) # TODO: add as kwarg
+  compl_ktol_init = T(0.1) # TODO: add as kwarg
   compl_ktol = compl_ktol_init
-  set_scaled_smoothing!(solver, compl_ktol)
-  z_l, z_u = get_bound_multipliers!(solver, x)
+  set_barrier!(solver, compl_ktol)
+  z_l, z_u = get_bound_multipliers(solver, x)
+  px = get_barrier_obj(solver, x)         # Φ(x; μ_barrier)
 
   compl_feas = kkt_compl_feas!(solver)
   compl_tol = max(compl_inf_atol, atol) + max(compl_inf_rtol, rtol) * compl_feas
@@ -257,7 +257,7 @@ function SolverCore.solve!(
   # Dual feasibility
   set_solver_specific!(solver.substats, :smooth_obj, fx + px)
 
-  compute_ir_gradient!(solver, x)
+  compute_barrier_gradient!(solver, x)
   initialize_multipliers!(solver)
   dual_feas = least_square_dual_feas!(solver)
   set_multipliers!(solver.subsolver, y)
@@ -268,13 +268,12 @@ function SolverCore.solve!(
 
   set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
   set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)
-  set_residuals!(stats, max(primal_feas, bound_feas), dual_feas)
+  set_residuals!(stats, primal_feas, dual_feas)
   set_solver_specific!(solver.substats, :compl_feas, compl_feas) # FIXME https://github.com/JuliaSmoothOptimizers/SolverCore.jl/issues/138
 
   solved =
     dual_feas ≤ dual_tol &&
     primal_feas ≤ primal_tol &&
-    bound_feas ≤ bound_tol &&
     compl_feas ≤ compl_tol
 
   ## Initialize penalty parameter
@@ -347,18 +346,16 @@ function SolverCore.solve!(
 
     if solver.substats.status == :unbounded
       τ *= 10
-      τ_b *= 10
       set_penalty!(solver, τ)
-      set_bound_penalty!(solver, τ_b)
       σk = -one(T)
       compl_ktol = compl_ktol_init
-      set_scaled_smoothing!(solver, compl_ktol)
+      set_barrier!(solver, compl_ktol)
 
-      px = get_ir_obj(solver, x)     # Φ(x;β)
+      px = get_barrier_obj(solver, x)     # Φ(x;μ_barrier)
       set_solver_specific!(solver.substats, :smooth_obj, fx + px)
       shift!(solver, x, y = y)
 
-      (τ > τmax || τ_b > τmax) ? (stalled = true) : continue
+      τ > τmax ? (stalled = true) : continue
     end
 
     if solver.substats.status == :not_desc
@@ -367,22 +364,21 @@ function SolverCore.solve!(
 
     x .= solver.substats.solution
     y .= solver.substats.multipliers
-    px = get_ir_obj(solver, x)
+    px = get_barrier_obj(solver, x)
     fx = get_smooth_obj(solver.substats) - px # (fx + px) - px
     hx_prev = copy(hx)
     hx = get_nonsmooth_obj(solver.substats)/τ
     set_gradient!(solver, get_gradient(solver.subsolver))
-    z_l, z_u = get_bound_multipliers!(solver, x)
+    z_l, z_u = get_bound_multipliers(solver, x)
 
     ## Compute feasibility 
     primal_feas = kkt_primal_feas!(solver)
-    bound_feas = kkt_bound_feas!(solver)
     compl_feas = kkt_compl_feas!(solver)
     dual_feas = kkt_dual_feas!(solver)
 
     ## Update c(x) penalty parameter
     penalty_increase = false
-    τ_old, τ_b_old, β_old = τ, τ_b, get_smoothing(solver)
+    τ_old, μ_old = τ, get_barrier(solver)
     if primal_feas > primal_ktol || (dual_ktol ≤ dual_tol && primal_feas > primal_tol)
 
       penalty_increase = true
@@ -404,51 +400,28 @@ function SolverCore.solve!(
       dual_krtol = μ
     end
 
-    ## Update bounds penalty parameter
-    if bound_feas > bound_ktol || (dual_ktol ≤ dual_tol && bound_feas > bound_tol)
-
-      penalty_increase = true
-
-      # Update penalty parameter
-      τ_b₊ = max(τ_b + τmin, max(norm(z_l, 2), norm(z_u, 2)))
-      # TODO: add extrapolation etc.
-      τ_b = τ_b₊
-      primal_decrease = true
-      set_bound_penalty!(solver, τ_b)
-      stalled = τ_b > τmax
-
-      # Subsolver: Activate the aggressive regularization parameter update if sigma is too small
-      first_increase = true
-
-      # Add a relative tolerance for the subsolver
-      dual_ktol = dual_tol
-      set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)
-      dual_krtol = μ
-    end
-
-    ## Update smoothing parameter
+    ## Update barrier parameter
     compl_ktol = penalty_increase ? compl_ktol : max(μ_compl*compl_feas, compl_tol)
-    set_scaled_smoothing!(solver, compl_ktol)
+    set_barrier!(solver, compl_ktol)
 
     ## Extrapolation
     τ_extrap = extrapolate!(x, solver, τ, τ_old)
     τ_extrap && (primal_decrease = false)
 
-    β = get_smoothing(solver)
-    β_extrap = β_extrapolate!(x, solver, β, β_old)
+    μ_barrier = get_barrier(solver)
+    μ_extrap = μ_extrapolate!(x, solver, μ_barrier, μ_old)
 
-    if β_extrap || τ_extrap
+    if μ_extrap || τ_extrap
       shift!(solver, x, y = y, c = solver.cn)
-    elseif β_old != β # smoothing parameter has changed; update gradient and hessian.
-      shift!(solver, x, y = y) #FIXME: we should simply update the gradient and hessian because only beta
+    elseif μ_old != μ_barrier # barrier parameter has changed; update gradient and hessian.
+      shift!(solver, x, y = y) #FIXME: we should simply update the gradient and hessian because only μ
       set_solver_specific!(solver.substats, :smooth_obj, obj(nlp, x)) #FIXME
     end
-    z_l, z_u = get_bound_multipliers!(solver, x)
+    z_l, z_u = get_bound_multipliers(solver, x)
 
     ## Tighten tolerances
     if !penalty_increase
       primal_ktol = max(μ*primal_feas, primal_tol)
-      bound_ktol = max(μ*bound_feas, bound_tol)
       dual_ktol = max(μ*dual_feas, dual_tol)
       dual_krtol = T(0)
       set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
@@ -472,7 +445,6 @@ function SolverCore.solve!(
     solved =
       dual_feas ≤ dual_tol &&
       primal_feas ≤ primal_tol &&
-      bound_feas ≤ bound_tol &&
       compl_feas ≤ compl_tol
 
     # Infeasibility detection
@@ -489,7 +461,7 @@ function SolverCore.solve!(
     rem_eval = max_eval - neval_obj(nlp)
     set_time!(stats, time() - start_time)
     set_objective!(stats, fx)
-    set_residuals!(stats, max(primal_feas, bound_feas), dual_feas)
+    set_residuals!(stats, primal_feas, dual_feas)
     set_solver_specific!(solver.substats, :compl_feas, compl_feas) # FIXME https://github.com/JuliaSmoothOptimizers/SolverCore.jl/issues/138
     set_constraint_multipliers!(stats, solver.y)
     has_bounds(nlp) && set_bounds_multipliers!(stats, z_l, z_u)
@@ -574,50 +546,35 @@ get_gradient(solver::L2PenaltySolver) = solver.∇fk
 
 Return the multipliers associated with the variable bounds at `x`.
 """
-function get_bound_multipliers!(solver::L2PenaltySolver, x; β = nothing)
-  ir_nlp = find_model(IRPenalizedProblem, solver.subpb)
-  @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
-  get_bound_multipliers!(ir_nlp, x; β = β)
+function get_bound_multipliers(solver::L2PenaltySolver, x)
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+  get_bound_multipliers(barrier_nlp, x)
 end
 
-function set_bound_penalty!(solver::L2PenaltySolver, τ::T) where {T}
-  ir_nlp = find_model(IRPenalizedProblem, solver.subpb)
-  @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
-  set_solver_specific!(solver.substats, :tau_b, τ)
-  set_penalty!(ir_nlp, τ)
+function set_barrier!(solver::L2PenaltySolver, μ::T) where {T}
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+  set_solver_specific!(solver.substats, :compl_ktol, μ)
+  set_barrier!(barrier_nlp, μ)
 end
 
-function initialize_bound_penalty!(solver::L2PenaltySolver)
-  ir_nlp = find_model(IRPenalizedProblem, solver.subpb)
-  @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
-  τ = initialize_bound_penalty!(ir_nlp)
-  set_solver_specific!(solver.substats, :tau_b, τ)
-  return τ
+function get_barrier(solver::L2PenaltySolver)
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+  return get_barrier(barrier_nlp)
 end
 
-function set_scaled_smoothing!(solver::L2PenaltySolver, β::T) where {T}
-  ir_nlp = find_model(IRPenalizedProblem, solver.subpb)
-  @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
-  set_solver_specific!(solver.substats, :compl_ktol, β)
-  set_scaled_smoothing!(ir_nlp, β)
+function get_barrier_obj(solver::L2PenaltySolver, x::AbstractVector)
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+  return obj(barrier_nlp.h, x)
 end
 
-function get_smoothing(solver::L2PenaltySolver)
-  ir_nlp = find_model(IRPenalizedProblem, solver.subpb)
-  @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
-  return get_smoothing(ir_nlp)
-end
-
-function get_ir_obj(solver::L2PenaltySolver, x::AbstractVector)
-  ir_nlp = find_model(IRPenalizedProblem, solver.subpb)
-  @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
-  return obj(ir_nlp.h, x)
-end
-
-function compute_ir_gradient!(solver::L2PenaltySolver, x::AbstractVector)
-  ir_nlp = find_model(IRPenalizedProblem, solver.subpb)
-  @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
-  grad!(ir_nlp, x, get_gradient(solver))
+function compute_barrier_gradient!(solver::L2PenaltySolver, x::AbstractVector)
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+  grad!(barrier_nlp, x, get_gradient(solver))
 end
 
 """

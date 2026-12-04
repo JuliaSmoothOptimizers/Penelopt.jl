@@ -139,11 +139,11 @@ function extrapolate!(
   return false
 end
 
-function β_extrapolate!(
+function μ_extrapolate!(
   x::V,
   solver::L2PenaltySolver{T,V,S,PB},
-  β₂::T,
-  β₁::T,
+  μ₂::T,
+  μ₁::T,
 ) where {T,V,S<:PenaltyR2NSolver,N<:AbstractNLPModel{T,V},PB<:L2PenalizedProblem{T,V,N}}
 
   # Step 0: Retrieve workspace
@@ -154,12 +154,15 @@ function β_extrapolate!(
   y, α = solver.y, ms_stats.solver_specific[:alpha]
   n, m = nlp.meta.nvar, nlp.meta.ncon
 
-  ir_nlp = find_model(IRPenalizedProblem, solver.subpb)
-  isnothing(ir_nlp) && return false
+  ir_nlp = find_model(AbstractBarrierProblem, solver.subpb)
+  isnothing(AbstractBarrierProblem) && return false
   h = ir_nlp.h
 
+  # With a NullHessianModel, the extrapolation is undefined, so skip it.
+  nlp isa NullHessianModel && return false
+
   # Step 1: Only extrapolate when the smoothing decreases.
-  (β₁ <= β₂ || iszero(β₁)) && return false
+  (μ₁ <= μ₂ || iszero(μ₁)) && return false
 
   # Step 2: Solve K p = [g; 0]
   update_workspace!(ms_solver.workspace, φ.data.H, ψ.A, zero(T), α)
@@ -171,12 +174,10 @@ function β_extrapolate!(
   rhs .= zero(T)
   for i = 1:n
     if isfinite(h.l[i])                       # ∇Φᵢ ∋ +λ φ'(xᵢ - lᵢ)
-      s = x[i] - h.l[i]
-      rhs[i] += h.lambda * (s / β₁) * d2squareplus(s, β₁)
+      rhs[i] += dlogbarrier(x[i] - h.l[i], one(T))
     end
     if isfinite(h.u[i])                       # ∇Φᵢ ∋ -λ φ'(uᵢ - xᵢ)
-      s = h.u[i] - x[i]
-      rhs[i] -= h.lambda * (s / β₁) * d2squareplus(s, β₁)
+      rhs[i] -= dlogbarrier(h.u[i] - x[i], one(T))
     end
   end
   solve_linear_system!(ms_solver.workspace, ms_solver.u2)
@@ -192,8 +193,8 @@ function β_extrapolate!(
 
   # Step 3: Compute x_extr = x + (τ₂ - τ₁) ẋ = x + (τ₂ - τ₁) px
   x_extrap, y_extrap = px, py
-  x_extrap .= x .+ (β₂ - β₁) .* px
-  y_extrap .= y .+ (β₂ - β₁) .* py
+  x_extrap .= x .+ (μ₂ - μ₁) .* px
+  y_extrap .= y .+ (μ₂ - μ₁) .* py
 
   # Step 4: Basic safeguard
   obj_extrap = obj(nlp, x_extrap)
