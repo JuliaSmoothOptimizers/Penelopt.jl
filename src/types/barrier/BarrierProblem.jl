@@ -38,6 +38,8 @@ function BarrierProblem(nlp::AbstractNLPModel{T,S}) where {T,S}
       nlp.meta.uvar,
       zero(nlp.meta.lvar),
       zero(nlp.meta.uvar),
+      zero(nlp.meta.lvar),
+      zero(nlp.meta.uvar),
       one(T),
     ),
     meta,
@@ -54,7 +56,7 @@ get_barrier(nlp::BarrierProblem) = get_barrier(nlp.h)
 
 get_bound_multipliers(nlp::BarrierProblem, x) = get_bound_multipliers(nlp.h, x)
 initialize_bound_multipliers!(nlp::BarrierProblem) = initialize_bound_multipliers!(nlp.h)
-update_bound_multipliers!(nlp::BarrierProblem) = nothing # TODO (dual method)
+update_bound_multipliers!(nlp::BarrierProblem, x , s) = update_bound_multipliers!(nlp.h, x, s)
 
 ## NLPModels API
 function NLPModels.obj(nlp::BarrierProblem, x)

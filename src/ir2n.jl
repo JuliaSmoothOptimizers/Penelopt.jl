@@ -278,6 +278,7 @@ function SolverCore.solve!(
     ρk = pos_def_check ? ρk : zero(T)
 
     if r2n_η1 ≤ ρk < Inf
+      update_bound_multipliers!(solver, xk, s)
       xk .= xkn
 
       #update functions
@@ -497,4 +498,10 @@ function get_ir_grad!(solver::PenaltyR2NSolver, x::AbstractVector)
   @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
   add_grad!(ir_nlp.h, x, v)
   return v
+end
+
+function update_bound_multipliers!(solver::PenaltyR2NSolver, x, s)
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb.parent)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+  update_bound_multipliers!(barrier_nlp, x, s)
 end

@@ -5,6 +5,8 @@ mutable struct LogBarrier{T,S} <: AbstractBarrier{T,S}
   u::S
   z_l::S
   z_u::S
+  d_l::S
+  d_u::S
   μ::T
 end
 
@@ -52,13 +54,31 @@ end
 
 function add_hess_diag!(φ::LogBarrier, x, d)
   for i in eachindex(x)
-    isfinite(φ.l[i]) && (d[i] += d2logbarrier(x[i] - φ.l[i], φ.μ))
-    isfinite(φ.u[i]) && (d[i] += d2logbarrier(φ.u[i] - x[i], φ.μ))
+    isfinite(φ.l[i]) && (d[i] += primal_dual_ratio(x[i] - φ.l[i], φ.z_l[i]))
+    isfinite(φ.u[i]) && (d[i] += primal_dual_ratio(φ.u[i] - x[i], φ.z_u[i]))
   end
+end
+
+function update_bound_multipliers!(φ::LogBarrier, x, s)
+  T = eltype(x)
+  fraction_to_boundary = max(T(0.99), 1 - φ.μ)
+  alpha_l, alpha_u = one(T), one(T)
+  l, u, z_l, z_u, d_l, d_u = φ.l, φ.u, φ.z_l, φ.z_u, φ.d_l, φ.d_u
+  for i in eachindex(x)
+    d_l[i] = isfinite(l[i]) ? dlogbarrier(x[i] - l[i], φ.μ) - z_l[i] - 
+        primal_dual_ratio(x[i] - l[i], z_l[i]) * s[i] : zero(T)
+    d_u[i] = isfinite(u[i]) ? -dlogbarrier(u[i] - x[i], φ.μ) - z_u[i] + 
+        primal_dual_ratio(φ.u[i] - x[i], z_u[i]) * s[i] : zero(T)
+    d_l[i] < 0 && (alpha_l = min(alpha_l, fraction_to_boundary * z_l[i] / d_l[i]))
+    d_u[i] < 0 && (alpha_u = min(alpha_u, fraction_to_boundary * z_u[i] / d_u[i]))
+  end
+  φ.z_l .+= alpha_l .* φ.d_l
+  φ.z_u .+= alpha_u .* φ.d_u
 end
 
 # Definition of the log-barrier function and its derivatives
 function logbarrier(x, μ)
+  fraction_to_boundary = max(eltype(x)(0.99), 1 - μ)
   return x > 0 ? -μ * log(x) : Inf
 end
 
@@ -66,7 +86,7 @@ function dlogbarrier(x, μ)
   return x > 0 ? -μ / x : Inf
 end
 
-function d2logbarrier(x, μ)
-  return x > 0 ? μ / x^2 : Inf
+function primal_dual_ratio(x, z)
+  return x > 0 ? z/x : Inf
 end
 
