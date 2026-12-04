@@ -193,8 +193,8 @@ function μ_extrapolate!(
 
   # Step 3: Compute x_extr = x + (τ₂ - τ₁) ẋ = x + (τ₂ - τ₁) px
   x_extrap, y_extrap = px, py
-  x_extrap .= x .+ (μ₂ - μ₁) .* px
-  y_extrap .= y .+ (μ₂ - μ₁) .* py
+  x_extrap .= x .- (μ₂ - μ₁) .* px
+  y_extrap .= y .- (μ₂ - μ₁) .* py
 
   # Step 4: Basic safeguard
   obj_extrap = obj(nlp, x_extrap)

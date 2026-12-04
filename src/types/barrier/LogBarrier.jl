@@ -20,7 +20,7 @@ function get_bound_multipliers(h::LogBarrier, x) # TODO update in dual method
   h.z_u .= zero(eltype(x))
   for i in eachindex(x)
     isfinite(h.l[i]) && (h.z_l[i] = -dlogbarrier(x[i] - h.l[i], h.μ))
-    isfinite(h.u[i]) && (h.z_u[i] = dlogbarrier(h.u[i] - x[i], h.μ))
+    isfinite(h.u[i]) && (h.z_u[i] = -dlogbarrier(h.u[i] - x[i], h.μ))
   end
   return h.z_l, h.z_u
 end
