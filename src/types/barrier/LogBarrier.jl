@@ -18,12 +18,6 @@ end
 get_barrier(h::AbstractBarrier) = h.μ
 
 function get_bound_multipliers(h::LogBarrier, x) # TODO update in dual method
-  h.z_l .= zero(eltype(x))
-  h.z_u .= zero(eltype(x))
-  for i in eachindex(x)
-    isfinite(h.l[i]) && (h.z_l[i] = -dlogbarrier(x[i] - h.l[i], h.μ))
-    isfinite(h.u[i]) && (h.z_u[i] = -dlogbarrier(h.u[i] - x[i], h.μ))
-  end
   return h.z_l, h.z_u
 end
 
@@ -61,16 +55,16 @@ end
 
 function update_bound_multipliers!(φ::LogBarrier, x, s)
   T = eltype(x)
-  fraction_to_boundary = max(T(0.99), 1 - φ.μ)
+  τ = max(T(0.99), 1 - φ.μ)
   alpha_l, alpha_u = one(T), one(T)
   l, u, z_l, z_u, d_l, d_u = φ.l, φ.u, φ.z_l, φ.z_u, φ.d_l, φ.d_u
   for i in eachindex(x)
-    d_l[i] = isfinite(l[i]) ? dlogbarrier(x[i] - l[i], φ.μ) - z_l[i] - 
+    d_l[i] = isfinite(l[i]) ? -dlogbarrier(x[i] - l[i], φ.μ) - z_l[i] - 
         primal_dual_ratio(x[i] - l[i], z_l[i]) * s[i] : zero(T)
     d_u[i] = isfinite(u[i]) ? -dlogbarrier(u[i] - x[i], φ.μ) - z_u[i] + 
         primal_dual_ratio(φ.u[i] - x[i], z_u[i]) * s[i] : zero(T)
-    d_l[i] < 0 && (alpha_l = min(alpha_l, fraction_to_boundary * z_l[i] / d_l[i]))
-    d_u[i] < 0 && (alpha_u = min(alpha_u, fraction_to_boundary * z_u[i] / d_u[i]))
+    d_l[i] < 0 && (alpha_l = min(alpha_l, -τ * z_l[i] / d_l[i]))
+    d_u[i] < 0 && (alpha_u = min(alpha_u, -τ * z_u[i] / d_u[i]))
   end
   φ.z_l .+= alpha_l .* φ.d_l
   φ.z_u .+= alpha_u .* φ.d_u
