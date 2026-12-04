@@ -263,7 +263,7 @@ function SolverCore.solve!(
   set_multipliers!(solver.subsolver, y)
 
   dual_tol = max(dual_inf_atol, atol) + max(dual_inf_rtol, rtol) * dual_feas
-  dual_ktol = min(one(dual_tol), max(max(μ * dual_feas, 10 * compl_feas), dual_tol))
+  dual_ktol = min(one(dual_tol), max(max(μ * dual_feas, 10 * get_barrier(solver)), dual_tol))
   dual_krtol = T(0)
 
   set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
@@ -401,7 +401,8 @@ function SolverCore.solve!(
     end
 
     ## Update barrier parameter
-    compl_ktol = penalty_increase ? compl_ktol : max(min(μ_compl*compl_feas, compl_feas^(3//2)), compl_tol)
+    μ_barrier = get_barrier(solver)
+    compl_ktol = penalty_increase ? compl_ktol : max(min(μ_compl*μ_barrier, μ_barrier^(3//2)), compl_tol / 10)
     set_barrier!(solver, compl_ktol)
 
     ## Extrapolation
@@ -419,7 +420,7 @@ function SolverCore.solve!(
     ## Tighten tolerances
     if !penalty_increase
       primal_ktol = max(μ*primal_feas, primal_tol)
-      dual_ktol = max(max(μ*dual_feas, 10 * compl_feas), dual_tol)
+      dual_ktol = max(max(μ*dual_feas, 10 * get_barrier(solver)), dual_tol)
       dual_krtol = T(0)
       set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
       set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)
@@ -577,7 +578,7 @@ end
 function initialize_bound_multipliers!(solver::L2PenaltySolver)
   barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
   @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
-  z_l, z_u = get_bound_multipliers(barrier_nlp, solver.x)
+  z_l, z_u = initialize_bound_multipliers!(barrier_nlp)
   return z_l, z_u
 end
 
