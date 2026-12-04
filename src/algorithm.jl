@@ -263,7 +263,7 @@ function SolverCore.solve!(
   set_multipliers!(solver.subsolver, y)
 
   dual_tol = max(dual_inf_atol, atol) + max(dual_inf_rtol, rtol) * dual_feas
-  dual_ktol = min(one(dual_tol), max(μ * dual_feas, dual_tol))
+  dual_ktol = min(one(dual_tol), max(max(μ * dual_feas, 10 * compl_feas), dual_tol))
   dual_krtol = T(0)
 
   set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
@@ -411,25 +411,18 @@ function SolverCore.solve!(
     μ_barrier = get_barrier(solver)
     μ_extrap = μ_extrapolate!(x, solver, μ_barrier, μ_old)
 
-    barrier_decrease = μ_barrier != μ_old
-    if barrier_decrease
-      dual_ktol = 10 * μ_barrier
-      set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)
-      dual_krtol = T(0)
-    end
-
     if μ_extrap || τ_extrap
       shift!(solver, x, y = y, c = solver.cn)
-    elseif barrier_decrease # barrier parameter has changed; update gradient and hessian.
+    elseif μ_barrier != μ_old # barrier parameter has changed; update gradient and hessian.
       shift!(solver, x, y = y) #FIXME: we should simply update the gradient and hessian because only μ
       set_solver_specific!(solver.substats, :smooth_obj, obj(nlp, x) + get_barrier_obj(solver, x)) #FIXME
     end
     z_l, z_u = get_bound_multipliers(solver, x)
 
     ## Tighten tolerances
-    if !penalty_increase && !barrier_decrease
+    if !penalty_increase
       primal_ktol = max(μ*primal_feas, primal_tol)
-      dual_ktol = max(μ*dual_feas, dual_tol)
+      dual_ktol = max(max(μ*dual_feas, 10 * compl_feas), dual_tol)
       dual_krtol = T(0)
       set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
       set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)

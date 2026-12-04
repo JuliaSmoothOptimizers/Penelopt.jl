@@ -30,6 +30,7 @@ function initialize_bound_multipliers!(h::LogBarrier)
     h.z_l[i] = isfinite(h.l[i]) ? one(eltype(h.z_l)) : zero(eltype(h.z_l))
     h.z_u[i] = isfinite(h.u[i]) ? one(eltype(h.z_u)) : zero(eltype(h.z_u))
   end
+  return h.z_l, h.z_u
 end
 
 # NLPModels API
