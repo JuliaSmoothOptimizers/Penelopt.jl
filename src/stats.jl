@@ -34,7 +34,6 @@ function PenaltyR2NExecutionStats(penalty_nlp::AbstractNLPModel{T,V}) where {T,V
     :dual_ktol,
     :n_fact,
     :tau,
-    :tau_b,
     :sigma,
     :rho,
     :smooth_obj,
