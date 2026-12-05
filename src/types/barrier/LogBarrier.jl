@@ -17,8 +17,33 @@ function set_barrier!(h::AbstractBarrier, μ)
 end
 get_barrier(h::AbstractBarrier) = h.μ
 
-function get_bound_multipliers(h::LogBarrier, x) # TODO update in dual method
+function get_bound_multipliers(h::LogBarrier, x)
   return h.z_l, h.z_u
+end
+
+"""
+    complementarity(h::LogBarrier, x; μ = 0)
+
+Return max |zₗᵢ (xᵢ - lᵢ) - μ|, |zᵤᵢ (uᵢ - xᵢ) - μ| over the finite bounds, with the iterated multipliers of `h`.
+"""
+function complementarity(h::LogBarrier, x; μ = zero(eltype(x)))
+  feas = zero(eltype(x))
+  for i in eachindex(x)
+    isfinite(h.l[i]) && x[i] >= h.l[i] && (feas = max(feas, abs(h.z_l[i] * (x[i] - h.l[i]) - μ)))
+    isfinite(h.u[i]) && x[i] <= h.u[i] && (feas = max(feas, abs(h.z_u[i] * (h.u[i] - x[i]) - μ)))
+  end
+  return feas
+end
+
+"""
+    dual_residual_with_multipliers!(r, h::LogBarrier, x)
+
+Turn the barrier residual `r = ∇f + Jᵀy + ∇φ(x; μ)` into the dual residual `∇f + Jᵀy - z_l + z_u`.
+"""
+function dual_residual_with_multipliers!(r, h::LogBarrier, x)
+  add_grad!(h, x, r; α = -one(eltype(r)))
+  r .+= h.z_u .- h.z_l
+  return r
 end
 
 function initialize_bound_multipliers!(h::LogBarrier)
@@ -72,7 +97,6 @@ end
 
 # Definition of the log-barrier function and its derivatives
 function logbarrier(x, μ)
-  fraction_to_boundary = max(eltype(x)(0.99), 1 - μ)
   return x > 0 ? -μ * log(x) : Inf
 end
 

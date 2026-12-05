@@ -138,19 +138,9 @@ function initialize_multipliers!(
 end
 
 function kkt_compl_feas!(solver::L2PenaltySolver)
-  x, nlp = solver.x, solver.subpb
-  z_l, z_u = get_bound_multipliers(solver, x)
-  barrier_nlp = find_model(AbstractBarrierProblem, nlp)
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
   @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
-
-  feas = zero(eltype(x))
-  for i in eachindex(x)
-    l, u = barrier_nlp.model.meta.lvar[i], barrier_nlp.model.meta.uvar[i]
-    isfinite(l) && x[i] >= l && (feas = max(feas, z_l[i] * (x[i] - l)))
-    isfinite(u) && x[i] <= u && (feas = max(feas, z_u[i] * (u - x[i])))
-  end
-
-  return feas
+  return complementarity(barrier_nlp.h, solver.x)
 end
 
 function kkt_dual_feas!(solver::L2PenaltySolver{T}) where {T}

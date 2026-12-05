@@ -87,7 +87,7 @@ function extrapolate!(
   n, m = nlp.meta.nvar, nlp.meta.ncon
 
   # With a NullHessianModel, the extrapolation is undefined, so skip it.
-  nlp isa NullHessianModel && return false
+  !isnothing(find_model(NullHessianModel, nlp)) && return false
 
   # Step 1: Check if extrapolation is needed and update τ₁ if necessary.
   # If ‖y‖₂ < τ₁, then no extrapolation is needed.

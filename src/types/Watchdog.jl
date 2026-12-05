@@ -22,6 +22,8 @@ mutable struct watchdog_checkpoint{T,V,HV}
   m_fh_hist::V
   s::V
   v::V
+  z_l::V
+  z_u::V
 end
 
 function watchdog_checkpoint(
@@ -50,6 +52,8 @@ function watchdog_checkpoint(
     zero(T),
     zero(T),
     similar(∇f_model, m_monotone-1),
+    similar(xk),
+    similar(xk),
     similar(xk),
     similar(xk),
   )
@@ -84,6 +88,8 @@ function qn_watchdog_checkpoint(
     similar(∇f_model, m_monotone-1),
     similar(xk),
     similar(xk),
+    similar(xk),
+    similar(xk),
   )
 end
 
@@ -94,6 +100,11 @@ function save!(
   y::V,
   stats,
 ) where {T,V}
+
+  # Bound multipliers (exact and quasi-Newton cases alike).
+  barrier = find_model(AbstractBarrierProblem, nlp.parent).h
+  checkpoint.z_l .= barrier.z_l
+  checkpoint.z_u .= barrier.z_u
 
   # Quasi-Newton saves behave differently.
   isa_qn = !isnothing(find_model(QuasiNewtonModel{T,V}, nlp.parent))
@@ -141,6 +152,11 @@ function fallback!(
   y::V,
   checkpoint::watchdog_checkpoint,
 ) where {T,V}
+
+  # Bound multipliers (exact and quasi-Newton cases alike), before the Hessian is re-evaluated.
+  barrier = find_model(AbstractBarrierProblem, nlp.parent).h
+  barrier.z_l .= checkpoint.z_l
+  barrier.z_u .= checkpoint.z_u
 
   # Quasi-Newton fallbacks behave differently.
   isa_qn = !isnothing(find_model(QuasiNewtonModel{T,V}, nlp.parent))

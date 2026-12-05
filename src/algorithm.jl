@@ -12,6 +12,8 @@ mutable struct L2PenaltySolver{
   x::V
   xn::V
   y::V
+  z_l::V
+  z_u::V
   cn::V
   dual_res::V
   s::V
@@ -51,6 +53,7 @@ function L2PenaltySolver(
   dual_res = similar(x0)
   cn = similar(x0, nlp.meta.ncon)
   y = similar(x0, nlp.meta.ncon)
+  z_l, z_u = similar(x0), similar(x0)
   ∇fk = similar(x0)
 
   penalty_subproblem = nlp |> BarrierProblem |> L2PenalizedProblem # f(x) + τ‖c(x)‖₂
@@ -65,6 +68,8 @@ function L2PenaltySolver(
     x,
     xn,
     y,
+    z_l,
+    z_u,
     cn,
     dual_res,
     s,
@@ -97,10 +102,11 @@ described by the `AbstractNLPModel` `nlp` (see
     min f(x) + τₖ‖c(x)‖₂
 
 is solved approximately by a regularized Newton method (R2N), and the penalty parameter τₖ is
-updated. Variables may not have bounds, except fixed variables (`lvar[i] == uvar[i]`).
+updated. Bounds `lvar ≤ x ≤ uvar` are handled with a primal-dual log-barrier, and
+inequality constraints `lcon ≤ c(x) ≤ ucon` are turned into equalities with slack variables.
 
-Fixed variables and constraint right-hand sides are handled internally; the returned
-solution is expressed in terms of the original `nlp`.
+Fixed variables, slack variables and constraint right-hand sides are handled internally; the
+returned solution is expressed in terms of the original `nlp`.
 
 # Example
 
@@ -131,7 +137,7 @@ function L2Penalty(
   end
 
   # Preprocessing
-  preprocessed_nlp = nlp |> remove_fixed_variables |> remove_constraint_shift
+  preprocessed_nlp = nlp |> SlackModel |> remove_fixed_variables |> remove_constraint_shift
 
   if qn_hessian_approximation == :bfgs
     preprocessed_nlp = CompactBFGSModel(
@@ -155,8 +161,8 @@ function L2Penalty(
   # Solve
   solve!(solver, preprocessed_nlp, stats; kwargs...)
 
-  # Postprocess (in case there are fixed variables)
-  stats.solution = recover_full_solution(preprocessed_nlp, stats.solution)
+  # Postprocess (in case there are fixed variables), and drop the slack variables
+  stats.solution = recover_full_solution(preprocessed_nlp, stats.solution)[1:get_nvar(nlp)]
 
   return stats
 end
@@ -212,6 +218,9 @@ function SolverCore.solve!(
   reset!(stats)
 
   # Check that the problem has been correctly preprocessed
+  if nlp.meta.ncon != length(nlp.meta.jfix)
+    error("L2Penalty: The problem has inequality constraints. Wrap it in a `SlackModel` first.")
+  end
   if length(nlp.meta.ifix) > 0
     error(
       "L2Penalty: The problem has fixed variables. Refer to the documentation for information on how to preprocess the problem.",
@@ -252,7 +261,9 @@ function SolverCore.solve!(
   px = get_barrier_obj(solver, x)         # Φ(x; μ_barrier)
 
   compl_feas = kkt_compl_feas!(solver)
-  compl_tol = max(compl_inf_atol, atol) + max(compl_inf_rtol, rtol) * compl_feas
+  # Relative to the initial barrier parameter: the initial complementarity depends on the
+  # (arbitrary) initial multipliers and on the distance from x0 to the bounds.
+  compl_tol = max(compl_inf_atol, atol) + max(compl_inf_rtol, rtol) * compl_ktol_init
 
   # Dual feasibility
   set_solver_specific!(solver.substats, :smooth_obj, fx + px)
@@ -303,6 +314,7 @@ function SolverCore.solve!(
   infeasible = false
   not_desc = false
   primal_decrease = false
+  compl_decrease = false
   first_increase = true
   stalled = false
 
@@ -339,6 +351,7 @@ function SolverCore.solve!(
       print_level = print_level - 1,
       is_shifted = true,
       primal_decrease = primal_decrease,
+      compl_decrease = compl_decrease,
       first_increase = first_increase,
       σk = σk,
       kwargs...,
@@ -350,6 +363,11 @@ function SolverCore.solve!(
       σk = -one(T)
       compl_ktol = compl_ktol_init
       set_barrier!(solver, compl_ktol)
+      compl_decrease = false
+
+      # Restart from the outer bound multipliers, as for x and y (before the Hessian is re-evaluated).
+      z_l .= solver.z_l
+      z_u .= solver.z_u
 
       px = get_barrier_obj(solver, x)     # Φ(x;μ_barrier)
       set_solver_specific!(solver.substats, :smooth_obj, fx + px)
@@ -369,7 +387,10 @@ function SolverCore.solve!(
     hx_prev = copy(hx)
     hx = get_nonsmooth_obj(solver.substats)/τ
     set_gradient!(solver, get_gradient(solver.subsolver))
-    z_l, z_u = get_bound_multipliers(solver, x)
+    τ_old, μ_old = τ, get_barrier(solver)
+
+    solver.z_l .= z_l
+    solver.z_u .= z_u
 
     ## Compute feasibility 
     primal_feas = kkt_primal_feas!(solver)
@@ -378,8 +399,7 @@ function SolverCore.solve!(
 
     ## Update c(x) penalty parameter
     penalty_increase = false
-    τ_old, μ_old = τ, get_barrier(solver)
-    if primal_feas > primal_ktol || (dual_ktol ≤ dual_tol && primal_feas > primal_tol)
+    if primal_feas > primal_ktol || (dual_ktol ≤ dual_tol && compl_ktol ≤ compl_tol && primal_feas > primal_tol)
 
       penalty_increase = true
 
@@ -401,9 +421,24 @@ function SolverCore.solve!(
     end
 
     ## Update barrier parameter
-    μ_barrier = get_barrier(solver)
-    compl_ktol = penalty_increase ? compl_ktol : max(min(μ_compl*μ_barrier, μ_barrier^(3//2)), compl_tol / 10)
-    set_barrier!(solver, compl_ktol)
+    compl_decrease = false
+    if !penalty_increase # Only update μ if τ has not been increased
+      μ_barrier = get_barrier(solver)
+      # Case 1: μ is too small but complementarity is not.
+      # Update μ below the tolerance to force the subsolver to reach the complementarity tolerance.
+      if μ_barrier ≤ compl_tol && compl_feas > compl_tol 
+
+        compl_ktol = μ_compl * μ_barrier
+
+        # Subsolver: Impose complementarity decrease
+        compl_decrease = true
+
+      # Case 2: Regular update of μ, tied to the complementarity feasibility.
+      else
+        compl_ktol = max(min(μ_compl * μ_barrier, μ_barrier^(3//2)), compl_tol)
+      end
+      set_barrier!(solver, compl_ktol)
+    end
 
     ## Extrapolation
     τ_extrap = extrapolate!(x, solver, τ, τ_old)
@@ -415,12 +450,13 @@ function SolverCore.solve!(
       shift!(solver, x, y = y) #FIXME: we should simply update the gradient and hessian because only μ
       set_solver_specific!(solver.substats, :smooth_obj, obj(nlp, x) + get_barrier_obj(solver, x)) #FIXME
     end
-    z_l, z_u = get_bound_multipliers(solver, x)
 
     ## Tighten tolerances
     if !penalty_increase
       primal_ktol = max(μ*primal_feas, primal_tol)
-      dual_ktol = max(max(μ*dual_feas, 10 * get_barrier(solver)), dual_tol)
+      # Tie the subproblem tolerance to μ, except at its floor where the final tolerance applies.
+      μ_new = get_barrier(solver)
+      dual_ktol = max(μ*dual_feas, μ_new > compl_tol ? 10 * μ_new : zero(T), dual_tol)
       dual_krtol = T(0)
       set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
       set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)
@@ -579,6 +615,8 @@ function initialize_bound_multipliers!(solver::L2PenaltySolver)
   barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
   @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
   z_l, z_u = initialize_bound_multipliers!(barrier_nlp)
+  solver.z_l .= z_l
+  solver.z_u .= z_u
   return z_l, z_u
 end
 
