@@ -521,10 +521,7 @@ end
     compute_dual_feas!(solver::PenaltyR2NSolver, stats)
 
 Compute the dual residuals at `solver.xk` with the multipliers `solver.y` and the bound
-multipliers of the barrier:
-- ‖∇f + ∇φ(x; μ) + Jᵀy‖∞ (barrier residual) is stored in `stats.dual_feas`, which the step
-  acceptance uses;
-- ‖∇f + Jᵀy - z_l + z_u‖∞ (Ipopt's dual infeasibility) is returned, for the stopping test.
+multipliers of the barrier.
 """
 function compute_dual_feas!(solver::PenaltyR2NSolver{T}, stats) where {T}
   # Retrieve workspace
