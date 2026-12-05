@@ -132,7 +132,7 @@ function L2Penalty(
     (l != -Inf || u != Inf) && l != u
   end
 
-  if !equality_constrained(nlp) || has_bounds
+  if (nlp.meta.ncon > 0 && !equality_constrained(nlp)) || has_bounds
     error("L2Penalty: This algorithm only works for equality constrained problems.")
   end
 
@@ -228,7 +228,7 @@ function SolverCore.solve!(
     )
   end
 
-  if !equality_constrained(nlp) || has_bounds(nlp)
+  if (nlp.meta.ncon > 0 && !equality_constrained(nlp)) || has_bounds(nlp)
     error("L2Penalty: This algorithm only works for equality constrained problems.")
   end
 

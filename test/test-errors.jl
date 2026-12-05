@@ -65,21 +65,6 @@ end
 end
 
 @testset "Wrong problem type" begin
-
-  # Unconstrained problem
-  nlp = CUTEstModel("3PK")
-  @test_throws "L2Penalty: This algorithm only works for equality constrained problems." L2Penalty(
-    nlp,
-  )
-  solver = L2PenaltySolver(nlp)
-  stats = PeneloptExecutionStats(nlp)
-  @test_throws "L2Penalty: This algorithm only works for equality constrained problems." solve!(
-    solver,
-    nlp,
-    stats,
-  )
-  finalize(nlp)
-
   # Problem with bounds 
   nlp = CUTEstModel("LIN")
   @test_throws "L2Penalty: This algorithm only works for equality constrained problems." L2Penalty(

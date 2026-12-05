@@ -1,5 +1,8 @@
 const tol = 1e-3
 
+dual_residual(nlp, x, y) =
+  nlp.meta.ncon > 0 ? jtprod(nlp, x, y) + grad(nlp, x) : grad(nlp, x)
+
 function test_problem(
   name,
   primal_solution,
@@ -32,7 +35,7 @@ function test_problem(
       @test abs(stats.objective - obj(nlp, primal_solution)) ≤ 100*tol
       @test norm(stats.multipliers - dual_solution) ≤ 100*tol
       @test norm(
-        jtprod(nlp, stats.solution, stats.multipliers) + grad(nlp, stats.solution),
+        dual_residual(nlp, stats.solution, stats.multipliers),
         Inf,
       ) ≤ 100*tol
     end
@@ -94,7 +97,7 @@ function test_problem(
         @test abs(stats.objective - obj(nlp, primal_solution)) ≤ 100*tol
         @test norm(stats.multipliers - dual_solution) ≤ 100*tol
         @test norm(
-          jtprod(nlp, stats.solution, stats.multipliers) + grad(nlp, stats.solution),
+          dual_residual(nlp, stats.solution, stats.multipliers),
           Inf,
         ) ≤ 100*tol
       end
@@ -164,7 +167,7 @@ function test_problem(
       @test abs(stats.objective - obj(nlp, primal_solution)) ≤ 100*tol
       @test norm(stats.multipliers - dual_solution) ≤ 100*tol
       @test norm(
-        jtprod(nlp, stats.solution, stats.multipliers) + grad(nlp, stats.solution),
+        dual_residual(nlp, stats.solution, stats.multipliers),
         Inf,
       ) ≤ 100*tol
     end
@@ -343,6 +346,20 @@ function test_cutest(; linear_solver::Symbol = mumps, T = Float64)
       :first_order;
       linear_solver = linear_solver,
       ignore_null_hessian = true,
+      T = T,
+    )
+  end
+
+  # Test a problem without constraints
+  @testset "DENSCHNB" begin
+    primal_solution = T[2.0, -1.0]
+    dual_solution = T[]
+    test_problem(
+      "DENSCHNB",
+      primal_solution,
+      dual_solution,
+      :first_order;
+      linear_solver = linear_solver,
       T = T,
     )
   end
