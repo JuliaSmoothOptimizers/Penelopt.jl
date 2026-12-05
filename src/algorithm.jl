@@ -435,7 +435,7 @@ function SolverCore.solve!(
 
       # Case 2: Regular update of μ, tied to the complementarity feasibility.
       else
-        compl_ktol = max(min(μ_compl * μ_barrier, μ_barrier^(3//2)), compl_tol)
+        compl_ktol = max(min(μ_compl * μ_barrier, μ_barrier^(3//2)), min(compl_tol, μ_barrier))
       end
       set_barrier!(solver, compl_ktol)
     end

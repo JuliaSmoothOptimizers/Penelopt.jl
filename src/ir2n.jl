@@ -117,6 +117,7 @@ function SolverCore.solve!(
   !is_shifted && shift!(mk, xk)
 
   ∇fk = solver.subpb.model.data.c
+  barrier = find_model(AbstractBarrierProblem, reg_nlp).h
   xkn = solver.xkn
   s, y, dual_res = solver.s, solver.y, solver.dual_res
   m_fh_hist = solver.m_fh_hist
@@ -525,9 +526,9 @@ multipliers of the barrier.
 """
 function compute_dual_feas!(solver::PenaltyR2NSolver{T}, stats) where {T}
   # Retrieve workspace
+  mk, dual_res = solver.subpb, solver.dual_res
   barrier_nlp = find_model(AbstractBarrierProblem, mk.parent)
   @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
-  mk, dual_res = solver.subpb, solver.dual_res
 
   dual_res .= mk.model.data.c                       # ∇f + ∇φ(x; μ)
   mul!(dual_res, mk.h.A', solver.y, one(T), one(T))
