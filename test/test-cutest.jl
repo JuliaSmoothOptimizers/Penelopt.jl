@@ -34,10 +34,7 @@ function test_problem(
       @test norm(primal_solution - stats.solution) ≤ 100*tol
       @test abs(stats.objective - obj(nlp, primal_solution)) ≤ 100*tol
       @test norm(stats.multipliers - dual_solution) ≤ 100*tol
-      @test norm(
-        dual_residual(nlp, stats.solution, stats.multipliers),
-        Inf,
-      ) ≤ 100*tol
+      @test norm(dual_residual(nlp, stats.solution, stats.multipliers), Inf) ≤ 100*tol
     end
     @test stats.primal_feas == norm(cons(nlp, stats.solution), Inf)
 
@@ -96,10 +93,7 @@ function test_problem(
         @test norm(primal_solution - stats.solution) ≤ 100*tol
         @test abs(stats.objective - obj(nlp, primal_solution)) ≤ 100*tol
         @test norm(stats.multipliers - dual_solution) ≤ 100*tol
-        @test norm(
-          dual_residual(nlp, stats.solution, stats.multipliers),
-          Inf,
-        ) ≤ 100*tol
+        @test norm(dual_residual(nlp, stats.solution, stats.multipliers), Inf) ≤ 100*tol
       end
       @test abs(stats.primal_feas - norm(cons(nlp, stats.solution), Inf)) ≤ 1000*tol
       @test stats.solver_specific[:n_fact] > 0
@@ -166,10 +160,7 @@ function test_problem(
       @test norm(primal_solution - stats.solution) ≤ 100*tol
       @test abs(stats.objective - obj(nlp, primal_solution)) ≤ 100*tol
       @test norm(stats.multipliers - dual_solution) ≤ 100*tol
-      @test norm(
-        dual_residual(nlp, stats.solution, stats.multipliers),
-        Inf,
-      ) ≤ 100*tol
+      @test norm(dual_residual(nlp, stats.solution, stats.multipliers), Inf) ≤ 100*tol
     end
     @test abs(stats.primal_feas - norm(cons(nlp, stats.solution), Inf)) ≤ 1000*tol
     @test stats.solver_specific[:n_fact] > 0
