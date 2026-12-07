@@ -289,7 +289,6 @@ function SolverCore.solve!(
 
   ## Initialize penalty parameter
   τ = min(max(norm(solver.y, 1), τ0), τmax)
-  τmin = max(τmin, τ)
   set_penalty!(solver, τ)
   σk = -one(T) # Use subsolver's default σk (max(σ0, σmin))
 
@@ -473,8 +472,8 @@ function SolverCore.solve!(
     σk = get_sigma(solver.substats)
 
     # Check whether the primal feasibility has decreased. If not, increase the penalty parameter more aggressively.
-    if primal_feas > primal_ktol && hx_prev < hx
-      τmin *= 10
+    if (primal_feas > primal_ktol && hx_prev < hx) || (stats.iter % 10 == 0 && stats.iter > 0)
+      τmin *= 100
     end
 
     solved =
