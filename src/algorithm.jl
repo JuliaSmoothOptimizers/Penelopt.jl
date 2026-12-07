@@ -254,16 +254,15 @@ function SolverCore.solve!(
 
   # Complementarity
   μ_compl = T(0.1) # TODO: add as kwarg
-  compl_ktol_init = T(0.1) # TODO: add as kwarg
+  μ0 = T(0.1) # TODO: add as kwarg
+  compl_tol = max(compl_inf_atol, atol) + max(compl_inf_rtol, rtol) * μ0
+  compl_ktol_init = has_bounds(nlp) ? μ0 : compl_tol
   compl_ktol = compl_ktol_init
   set_barrier!(solver, compl_ktol)
   z_l, z_u = initialize_bound_multipliers!(solver)
   px = get_barrier_obj(solver, x)         # Φ(x; μ_barrier)
 
   compl_feas = kkt_compl_feas!(solver)
-  # Relative to the initial barrier parameter: the initial complementarity depends on the
-  # (arbitrary) initial multipliers and on the distance from x0 to the bounds.
-  compl_tol = max(compl_inf_atol, atol) + max(compl_inf_rtol, rtol) * compl_ktol_init
 
   # Dual feasibility
   set_solver_specific!(solver.substats, :smooth_obj, fx + px)
@@ -274,7 +273,8 @@ function SolverCore.solve!(
   set_multipliers!(solver.subsolver, y)
 
   dual_tol = max(dual_inf_atol, atol) + max(dual_inf_rtol, rtol) * dual_feas
-  dual_ktol = min(one(dual_tol), max(max(μ * dual_feas, 10 * get_barrier(solver)), dual_tol))
+  μ_barrier = get_barrier(solver)
+  dual_ktol = min(one(dual_tol), max(μ * dual_feas, μ_barrier > compl_tol ? 10 * μ_barrier : zero(T), dual_tol))
   dual_krtol = T(0)
 
   set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
