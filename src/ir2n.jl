@@ -282,6 +282,9 @@ function SolverCore.solve!(
     end
     ρk = pos_def_check ? ρk : zero(T)
 
+    ## Check fraction to boundary
+    ρk = check_fraction_to_boundary(solver, xk, s) ? ρk : -T(Inf)
+
     if r2n_η1 ≤ ρk < Inf
       update_bound_multipliers!(solver, xk, s)
       xk .= xkn
@@ -516,6 +519,12 @@ function get_complementarity(solver::PenaltyR2NSolver, x::AbstractVector)
   barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb.parent)
   @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
   return complementarity(barrier_nlp.h, x)
+end
+
+function check_fraction_to_boundary(solver::PenaltyR2NSolver, x, s)
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb.parent)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+  return check_fraction_to_boundary(barrier_nlp.h, x, s)
 end
 
 """

@@ -95,6 +95,17 @@ function update_bound_multipliers!(φ::LogBarrier, x, s)
   φ.z_u .+= alpha_u .* φ.d_u
 end
 
+function check_fraction_to_boundary(φ::LogBarrier, x, s)
+  T = eltype(x)
+  τ = max(T(0.99), 1 - φ.μ)
+  check = true
+  for i in eachindex(x)
+    isfinite(φ.l[i]) && x[i] + s[i] < (x[i] - φ.l[i]) * (1 - τ) && (check = false)
+    isfinite(φ.u[i]) && x[i] + s[i] < (φ.u[i] - x[i]) * (1 - τ) && (check = false)
+  end
+  return check
+end
+
 # Definition of the log-barrier function and its derivatives
 function logbarrier(x, μ)
   return x > 0 ? -μ * log(x) : Inf
