@@ -100,8 +100,8 @@ function check_fraction_to_boundary(φ::LogBarrier, x, s)
   τ = max(T(0.99), 1 - φ.μ)
   check = true
   for i in eachindex(x)
-    isfinite(φ.l[i]) && x[i] + s[i] < (x[i] - φ.l[i]) * (1 - τ) && (check = false)
-    isfinite(φ.u[i]) && x[i] + s[i] < (φ.u[i] - x[i]) * (1 - τ) && (check = false)
+    isfinite(φ.l[i]) && s[i] < -τ * (x[i] - φ.l[i]) && (check = false)
+    isfinite(φ.u[i]) && s[i] > τ * (φ.u[i] - x[i]) && (check = false)
   end
   return check
 end
