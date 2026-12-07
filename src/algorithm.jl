@@ -289,6 +289,7 @@ function SolverCore.solve!(
 
   ## Initialize penalty parameter
   τ = min(max(norm(solver.y, 1), τ0), τmax)
+  τmin = max(τmin, τ)
   set_penalty!(solver, τ)
   σk = -one(T) # Use subsolver's default σk (max(σ0, σmin))
 
