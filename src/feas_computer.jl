@@ -35,13 +35,11 @@ function compute_θ!(solver::L2PenaltySolver{T,V,<:PenaltyR2NSolver}) where {T,V
 
   s, y = view(x1, 1:n), view(x1, (n+1):(n+m))
 
-  α = project_to_bounds!(solver, s)
-
-  # Step 2: Compute θ = α * (ψ(0; x) - ψ(s; x)) / (τ * ‖y‖₂)
+  # Step 2: Compute θ = (ψ(0; x) - ψ(s; x)) / (τ * ‖y‖₂)
   norm_y = norm(y, 2)
   iszero(norm_y) && return zero(T)
 
-  θ = α * (ψ(solver.s0) - ψ(s)) / (τ * norm_y)
+  θ = (ψ(solver.s0) - ψ(s)) / (τ * norm_y)
 
   set_solver_specific!(r2n_stats, :n_fact, get_n_fact(ls_workspace))
 
@@ -175,24 +173,4 @@ function move_to_interior!(solver::L2PenaltySolver, x::AbstractVector; κ₁ = e
       x[i] = clamp(x[i], l + pl, u - pu)
     end     
   end
-end
-
-function project_to_bounds!(solver::L2PenaltySolver, s)
-  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
-  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
-
-  α = one(eltype(s))
-  x = solver.x
-  for i in eachindex(s)
-    l, u = barrier_nlp.h.l[i], barrier_nlp.h.u[i]
-    if s[i] < 0 && isfinite(l) && x[i] + s[i] < l
-      α = min(α, (l - x[i]) / s[i])   # (≤0)/(<0) ≥ 0
-    elseif s[i] > 0 && isfinite(u) && x[i] + s[i] > u
-      α = min(α, (u - x[i]) / s[i])   # (≥0)/(>0) ≥ 0
-    end
-  end
-
-  s .*= α
-
-  return α
 end
