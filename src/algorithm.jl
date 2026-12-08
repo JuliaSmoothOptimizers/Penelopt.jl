@@ -200,7 +200,6 @@ function SolverCore.solve!(
   max_time::Float64 = 30.0,
   max_iter::Int = 100,
   μ::T = T(1e-2),
-  infeasibile_detection_mode::Symbol = :prox_based,
   infeasible_tol::T = T(1e-3),
   infeasible_iter::Int = 2,
 
@@ -484,7 +483,7 @@ function SolverCore.solve!(
 
     # Infeasibility detection
     if stats.iter % infeasible_iter == 0
-      θ = compute_θ!(solver, mode = infeasibile_detection_mode)
+      θ = compute_θ!(solver)
 
       infeasible =
         hx > primal_tol &&

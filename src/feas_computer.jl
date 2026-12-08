@@ -1,19 +1,4 @@
-function compute_θ!(solver::L2PenaltySolver{T,V,<:PenaltyR2NSolver}, mode = :prox_based) where {T,V}
-  mode == :prox_based && return compute_prox_θ!(solver)
-  mode == :grad_based && return compute grad_θ!(solver)
-end
-
-function compute_grad_θ!(solver::L2PenaltySolver{T, V <: PenaltyR2NSolver})
-  g, c = solver.s0, norm(ψ.b)
-  iszero(c) && return T(Inf)
-  mul!(g, ψ.A', ψ.b, 1 / c, zero(T))    # g = ∇‖c(x)‖₂
-  b = find_model(AbstractBarrierProblem, solver.subpb).h
-  θ = norm(clamp.(solver.x .- g, b.l, b.u) .- solver.x)^2
-
-  return θ
-end
-
-function compute_prox_θ!(solver::L2PenaltySolver{T,V,<:PenaltyR2NSolver}) where {T,V}
+function compute_θ!(solver::L2PenaltySolver{T,V,<:PenaltyR2NSolver}) where {T,V}
   # Computes a model decrease for the feasibility problem minₓ ‖c(x)‖₂
 
   ## Retrieve workspace
@@ -50,11 +35,13 @@ function compute_prox_θ!(solver::L2PenaltySolver{T,V,<:PenaltyR2NSolver}) where
 
   s, y = view(x1, 1:n), view(x1, (n+1):(n+m))
 
+  α = project_to_bounds!(solver, s)
+
   # Step 2: Compute θ = α * (ψ(0; x) - ψ(s; x)) / (τ * ‖y‖₂)
   norm_y = norm(y, 2)
   iszero(norm_y) && return zero(T)
 
-  θ = (ψ(solver.s0) - ψ(s)) / (τ * norm_y)
+  θ = α * (ψ(solver.s0) - ψ(s)) / (τ * norm_y)
 
   set_solver_specific!(r2n_stats, :n_fact, get_n_fact(ls_workspace))
 
@@ -188,4 +175,24 @@ function move_to_interior!(solver::L2PenaltySolver, x::AbstractVector; κ₁ = e
       x[i] = clamp(x[i], l + pl, u - pu)
     end     
   end
+end
+
+function project_to_bounds!(solver::L2PenaltySolver, s)
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+
+  α = one(eltype(s))
+  x = solver.x
+  for i in eachindex(s)
+    l, u = barrier_nlp.h.l[i], barrier_nlp.h.u[i]
+    if s[i] < 0 && isfinite(l) && x[i] + s[i] < l
+      α = min(α, (l - x[i]) / s[i])   # (≤0)/(<0) ≥ 0
+    elseif s[i] > 0 && isfinite(u) && x[i] + s[i] > u
+      α = min(α, (u - x[i]) / s[i])   # (≥0)/(>0) ≥ 0
+    end
+  end
+
+  s .*= α
+
+  return α
 end
