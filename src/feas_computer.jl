@@ -1,25 +1,16 @@
-function compute_θ!(solver::L2PenaltySolver{T,V,<:PenaltyR2NSolver}; mode::Symbol = :prox_based) where {T,V}
+function compute_θ!(solver::L2PenaltySolver{T,V,<:PenaltyR2NSolver}, mode = :prox_based) where {T,V}
   mode == :prox_based && return compute_prox_θ!(solver)
-  mode == :grad_based && return compute_grad_θ!(solver)
-  error("Penelopt.jl: unknown infeasible_detection_mode $(repr(mode)); use :prox_based or :grad_based.")
+  mode == :grad_based && return compute grad_θ!(solver)
 end
 
-function compute_grad_θ!(solver::L2PenaltySolver{T,V,<:PenaltyR2NSolver}) where {T,V}
-  
-  ## Retrieve workspace
-  ψ, g, x = solver.subsolver.subpb.h, solver.s0, solver.x
-  b = find_model(AbstractBarrierProblem, solver.subpb).h
-  c,  θ = norm(ψ.b), zero(T)
-
+function compute_grad_θ!(solver::L2PenaltySolver{T, V <: PenaltyR2NSolver})
+  g, c = solver.s0, norm(ψ.b)
   iszero(c) && return T(Inf)
+  mul!(g, ψ.A', ψ.b, 1 / c, zero(T))    # g = ∇‖c(x)‖₂
+  b = find_model(AbstractBarrierProblem, solver.subpb).h
+  θ = norm(clamp.(solver.x .- g, b.l, b.u) .- solver.x)^2
 
-  mul!(g, ψ.A', ψ.b, inv(c), zero(T))    # g = ∇‖c(x)‖₂
-  for i in eachindex(g)
-    p = clamp(x[i] - g[i], b.l[i], b.u[i]) - x[i]
-    θ += p^2
-  end
-  fill!(g, zero(T))                      # solver.s0 must stay 0 for compute_prox_θ!
-  return θ                               # χ²
+  return θ
 end
 
 function compute_prox_θ!(solver::L2PenaltySolver{T,V,<:PenaltyR2NSolver}) where {T,V}
@@ -59,7 +50,7 @@ function compute_prox_θ!(solver::L2PenaltySolver{T,V,<:PenaltyR2NSolver}) where
 
   s, y = view(x1, 1:n), view(x1, (n+1):(n+m))
 
-  # Step 2: Compute θ = (ψ(0; x) - ψ(s; x)) / (τ * ‖y‖₂)
+  # Step 2: Compute θ = α * (ψ(0; x) - ψ(s; x)) / (τ * ‖y‖₂)
   norm_y = norm(y, 2)
   iszero(norm_y) && return zero(T)
 
