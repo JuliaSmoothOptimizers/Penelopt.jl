@@ -29,8 +29,12 @@ Return max |zₗᵢ (xᵢ - lᵢ) - μ|, |zᵤᵢ (uᵢ - xᵢ) - μ| over the f
 function complementarity(h::LogBarrier, x; μ = zero(eltype(x)))
   feas = zero(eltype(x))
   for i in eachindex(x)
-    isfinite(h.l[i]) && x[i] >= h.l[i] && (feas = max(feas, abs(h.z_l[i] * (x[i] - h.l[i]) - μ)))
-    isfinite(h.u[i]) && x[i] <= h.u[i] && (feas = max(feas, abs(h.z_u[i] * (h.u[i] - x[i]) - μ)))
+    isfinite(h.l[i]) &&
+      x[i] >= h.l[i] &&
+      (feas = max(feas, abs(h.z_l[i] * (x[i] - h.l[i]) - μ)))
+    isfinite(h.u[i]) &&
+      x[i] <= h.u[i] &&
+      (feas = max(feas, abs(h.z_u[i] * (h.u[i] - x[i]) - μ)))
   end
   return feas
 end
@@ -84,10 +88,14 @@ function update_bound_multipliers!(φ::LogBarrier, x, s)
   alpha_l, alpha_u = one(T), one(T)
   l, u, z_l, z_u, d_l, d_u = φ.l, φ.u, φ.z_l, φ.z_u, φ.d_l, φ.d_u
   for i in eachindex(x)
-    d_l[i] = isfinite(l[i]) ? -dlogbarrier(x[i] - l[i], φ.μ) - z_l[i] - 
-        primal_dual_ratio(x[i] - l[i], z_l[i]) * s[i] : zero(T)
-    d_u[i] = isfinite(u[i]) ? -dlogbarrier(u[i] - x[i], φ.μ) - z_u[i] + 
-        primal_dual_ratio(φ.u[i] - x[i], z_u[i]) * s[i] : zero(T)
+    d_l[i] =
+      isfinite(l[i]) ?
+      -dlogbarrier(x[i] - l[i], φ.μ) - z_l[i] -
+      primal_dual_ratio(x[i] - l[i], z_l[i]) * s[i] : zero(T)
+    d_u[i] =
+      isfinite(u[i]) ?
+      -dlogbarrier(u[i] - x[i], φ.μ) - z_u[i] +
+      primal_dual_ratio(φ.u[i] - x[i], z_u[i]) * s[i] : zero(T)
     d_l[i] < 0 && (alpha_l = min(alpha_l, -τ * z_l[i] / d_l[i]))
     d_u[i] < 0 && (alpha_u = min(alpha_u, -τ * z_u[i] / d_u[i]))
   end
@@ -118,4 +126,3 @@ end
 function primal_dual_ratio(x, z)
   return x > 0 ? z/x : Inf
 end
-

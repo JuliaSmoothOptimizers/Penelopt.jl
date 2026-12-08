@@ -157,7 +157,12 @@ function least_square_dual_feas!(solver::L2PenaltySolver{T}) where {T}
   return norm(dual_res, Inf)
 end
 
-function move_to_interior!(solver::L2PenaltySolver, x::AbstractVector; κ₁ = eltype(x)(1e-2), κ₂ = eltype(x)(1e-2))
+function move_to_interior!(
+  solver::L2PenaltySolver,
+  x::AbstractVector;
+  κ₁ = eltype(x)(1e-2),
+  κ₂ = eltype(x)(1e-2),
+)
   barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
   @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
 
@@ -171,6 +176,6 @@ function move_to_interior!(solver::L2PenaltySolver, x::AbstractVector; κ₁ = e
       pl = min(κ₁ * max(one(eltype(x)), abs(l)), κ₂ * (u - l))
       pu = min(κ₁ * max(one(eltype(x)), abs(u)), κ₂ * (u - l))
       x[i] = clamp(x[i], l + pl, u - pu)
-    end     
+    end
   end
 end

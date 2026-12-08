@@ -219,7 +219,9 @@ function SolverCore.solve!(
 
   # Check that the problem has been correctly preprocessed
   if nlp.meta.ncon != length(nlp.meta.jfix)
-    error("L2Penalty: The problem has inequality constraints. Wrap it in a `SlackModel` first.")
+    error(
+      "L2Penalty: The problem has inequality constraints. Wrap it in a `SlackModel` first.",
+    )
   end
   if length(nlp.meta.ifix) > 0
     error(
@@ -274,7 +276,10 @@ function SolverCore.solve!(
 
   dual_tol = max(dual_inf_atol, atol) + max(dual_inf_rtol, rtol) * dual_feas
   μ_barrier = get_barrier(solver)
-  dual_ktol = min(one(dual_tol), max(μ * dual_feas, μ_barrier > compl_tol ? 10 * μ_barrier : zero(T), dual_tol))
+  dual_ktol = min(
+    one(dual_tol),
+    max(μ * dual_feas, μ_barrier > compl_tol ? 10 * μ_barrier : zero(T), dual_tol),
+  )
   dual_krtol = T(0)
 
   set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
@@ -282,10 +287,7 @@ function SolverCore.solve!(
   set_residuals!(stats, primal_feas, dual_feas)
   set_solver_specific!(solver.substats, :compl_feas, compl_feas) # FIXME https://github.com/JuliaSmoothOptimizers/SolverCore.jl/issues/138
 
-  solved =
-    dual_feas ≤ dual_tol &&
-    primal_feas ≤ primal_tol &&
-    compl_feas ≤ compl_tol
+  solved = dual_feas ≤ dual_tol && primal_feas ≤ primal_tol && compl_feas ≤ compl_tol
 
   ## Initialize penalty parameter
   τ = min(max(norm(solver.y, 1), τ0), τmax)
@@ -399,7 +401,8 @@ function SolverCore.solve!(
 
     ## Update c(x) penalty parameter
     penalty_increase = false
-    if primal_feas > primal_ktol || (dual_ktol ≤ dual_tol && compl_ktol ≤ compl_tol && primal_feas > primal_tol)
+    if primal_feas > primal_ktol ||
+       (dual_ktol ≤ dual_tol && compl_ktol ≤ compl_tol && primal_feas > primal_tol)
 
       penalty_increase = true
 
@@ -426,16 +429,17 @@ function SolverCore.solve!(
       μ_barrier = get_barrier(solver)
       # Case 1: μ is too small but complementarity is not.
       # Update μ below the tolerance to force the subsolver to reach the complementarity tolerance.
-      if μ_barrier ≤ compl_tol && compl_feas > compl_tol 
+      if μ_barrier ≤ compl_tol && compl_feas > compl_tol
 
         compl_ktol = μ_compl * μ_barrier
 
         # Subsolver: Impose complementarity decrease
         compl_decrease = true
 
-      # Case 2: Regular update of μ, tied to the complementarity feasibility.
+        # Case 2: Regular update of μ, tied to the complementarity feasibility.
       else
-        compl_ktol = max(min(μ_compl * μ_barrier, μ_barrier^(3//2)), min(compl_tol, μ_barrier))
+        compl_ktol =
+          max(min(μ_compl * μ_barrier, μ_barrier^(3//2)), min(compl_tol, μ_barrier))
       end
       set_barrier!(solver, compl_ktol)
     end
@@ -448,7 +452,11 @@ function SolverCore.solve!(
       shift!(solver, x, y = y, c = solver.cn)
     elseif get_barrier(solver) != μ_old # barrier parameter has changed; update gradient and hessian.
       shift!(solver, x, y = y) #FIXME: we should simply update the gradient and hessian because only μ
-      set_solver_specific!(solver.substats, :smooth_obj, obj(nlp, x) + get_barrier_obj(solver, x)) #FIXME
+      set_solver_specific!(
+        solver.substats,
+        :smooth_obj,
+        obj(nlp, x) + get_barrier_obj(solver, x),
+      ) #FIXME
     end
 
     ## Tighten tolerances
@@ -472,14 +480,12 @@ function SolverCore.solve!(
     σk = get_sigma(solver.substats)
 
     # Check whether the primal feasibility has decreased. If not, increase the penalty parameter more aggressively.
-    if (primal_feas > primal_ktol && hx_prev < hx) || (stats.iter % 10 == 0 && stats.iter > 0)
+    if (primal_feas > primal_ktol && hx_prev < hx) ||
+       (stats.iter % 10 == 0 && stats.iter > 0)
       τmin *= 100
     end
 
-    solved =
-      dual_feas ≤ dual_tol &&
-      primal_feas ≤ primal_tol &&
-      compl_feas ≤ compl_tol
+    solved = dual_feas ≤ dual_tol && primal_feas ≤ primal_tol && compl_feas ≤ compl_tol
 
     # Infeasibility detection
     if stats.iter % infeasible_iter == 0

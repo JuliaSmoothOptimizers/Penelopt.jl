@@ -78,7 +78,9 @@ function K2(
   append!(V, fill(-α_temp, m))
 
   # Step 4: Construct the sparse matrix
-  H = format == :coo ? SparseMatrixCOO{T,eltype(I)}(n+m, n+m, I, J, V) : sparse(I, J, V, n+m, n+m)
+  H =
+    format == :coo ? SparseMatrixCOO{T,eltype(I)}(n+m, n+m, I, J, V) :
+    sparse(I, J, V, n+m, n+m)
 
   return K2Matrix(
     B,
@@ -163,7 +165,9 @@ function K2(
   append!(V, fill(-α_temp, m))
 
   # Step 4: Construct the sparse matrix
-  H = format == :coo ? SparseMatrixCOO{T,eltype(I)}(n+m, n+m, I, J, V) : sparse(I, J, V, n+m, n+m)
+  H =
+    format == :coo ? SparseMatrixCOO{T,eltype(I)}(n+m, n+m, I, J, V) :
+    sparse(I, J, V, n+m, n+m)
 
   return CompactBFGSK2Matrix(
     B,

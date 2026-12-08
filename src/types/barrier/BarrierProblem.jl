@@ -15,12 +15,8 @@ The BarrierProblem is made of the following components:
 - `model`: the original NLP model `nlp`;
 - `h`: the barrier term, representing φ(x; l, u, μ)ᵀe, which is an `AbstractBarrier` object.
 """
-mutable struct BarrierProblem{
-  T,
-  S,
-  M<:AbstractNLPModel{T,S},
-  P<:AbstractBarrier{T,S},
-} <: AbstractBarrierProblem{T,S}
+mutable struct BarrierProblem{T,S,M<:AbstractNLPModel{T,S},P<:AbstractBarrier{T,S}} <:
+               AbstractBarrierProblem{T,S}
   model::M
   h::P
   meta::NLPModelMeta{T,S}
@@ -56,7 +52,8 @@ get_barrier(nlp::BarrierProblem) = get_barrier(nlp.h)
 
 get_bound_multipliers(nlp::BarrierProblem, x) = get_bound_multipliers(nlp.h, x)
 initialize_bound_multipliers!(nlp::BarrierProblem) = initialize_bound_multipliers!(nlp.h)
-update_bound_multipliers!(nlp::BarrierProblem, x , s) = update_bound_multipliers!(nlp.h, x, s)
+update_bound_multipliers!(nlp::BarrierProblem, x, s) =
+  update_bound_multipliers!(nlp.h, x, s)
 
 ## NLPModels API
 function NLPModels.obj(nlp::BarrierProblem, x)
