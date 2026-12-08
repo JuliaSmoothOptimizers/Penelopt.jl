@@ -339,7 +339,7 @@ function SolverCore.solve!(
             -d∇pks + max(1, abs(pk)) * 10 * eps(T)
           ) : zero(T)
 
-        if (r2n_η3 ≤ fρk < Inf || r2n_η3 ≤ hρk < Inf || r2n_η3 ≤ pρk < Inf) # Activate watchdog
+        if (r2n_η3 ≤ fρk < Inf || r2n_η3 ≤ hρk < Inf) # Activate watchdog
           activate!(watchdog_checkpoint)
           save!(watchdog_checkpoint, mk, xk, y, stats)
           watchdog_checkpoint.m_fh_hist .= m_fh_hist
