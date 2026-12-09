@@ -120,15 +120,16 @@ function extrapolate!(
   α_dot = 2 * α * τ₁ / (2 * α * dot(y, py) + norm_y^2 - τ₁^2)
 
   # Step 4: Compute x_extr = x + (τ₂ - τ₁) ẋ = x + (τ₂ - τ₁) α' px
-  px .*= α_dot
-  x_extrap = px
-  x_extrap .= x .+ (τ₂ - τ₁) .* px
+  px .*= (τ₂ - τ₁) * α_dot
+  x_extrap = solver.xn
+  x_extrap .= x .+  px
 
   # Step 5: Basic safeguard
   obj_extrap = obj(nlp, x_extrap)
   cons!(nlp, x_extrap, solver.cn)
 
   if obj_extrap < Inf && norm(solver.cn) < Inf
+    update_bound_multipliers!(solver.subsolver, solver.x, px)
     solver.x .= x_extrap
     set_solver_specific!(solver.substats, :smooth_obj, obj_extrap)
     # Step 6: Update y_extr = y + (τ₂ - τ₁) ẏ = y + (τ₂ - τ₁) α' py
