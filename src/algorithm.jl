@@ -455,6 +455,7 @@ function SolverCore.solve!(
       shift!(solver, x, y = y, c = solver.cn)
     elseif get_barrier(solver) != μ_old # barrier parameter has changed; update gradient and objective.
       update_barrier_gradient!(solver, μ_old)
+      set_gradient!(solver, get_gradient(solver.subsolver))
       set_solver_specific!(
         solver.substats,
         :smooth_obj,
