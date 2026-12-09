@@ -403,7 +403,7 @@ function SolverCore.solve!(
     penalty_increase = false
     first_increase = false
     if primal_feas > primal_ktol ||
-       (dual_ktol ≤ dual_tol && compl_ktol ≤ compl_tol && primal_feas > primal_tol)
+      (dual_ktol ≤ dual_tol && compl_ktol ≤ compl_tol && primal_feas > primal_tol)
 
       penalty_increase = true
 
@@ -453,13 +453,13 @@ function SolverCore.solve!(
 
     if τ_extrap
       shift!(solver, x, y = y, c = solver.cn)
-    elseif get_barrier(solver) != μ_old # barrier parameter has changed; update gradient and hessian.
-      shift!(solver, x, y = y) #FIXME: we should simply update the gradient and hessian because only μ
+    elseif get_barrier(solver) != μ_old # barrier parameter has changed; update gradient and objective.
+      update_barrier_gradient!(solver, μ_old)
       set_solver_specific!(
         solver.substats,
         :smooth_obj,
-        obj(nlp, x) + get_barrier_obj(solver, x),
-      ) #FIXME
+        fx + get_barrier_obj(solver, x),
+      )
     end
 
     ## Tighten tolerances
@@ -625,6 +625,13 @@ function initialize_bound_multipliers!(solver::L2PenaltySolver)
   solver.z_l .= z_l
   solver.z_u .= z_u
   return z_l, z_u
+end
+
+function update_barrier_gradient!(solver::L2PenaltySolver, μ_old::T) where {T}
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+  update_barrier_gradient!(barrier_nlp, solver.x, solver.subsolver.subpb.model.data.c, μ_old)
+  return solver
 end
 
 """

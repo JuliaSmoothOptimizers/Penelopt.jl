@@ -55,6 +55,15 @@ initialize_bound_multipliers!(nlp::BarrierProblem) = initialize_bound_multiplier
 update_bound_multipliers!(nlp::BarrierProblem, x, s) =
   update_bound_multipliers!(nlp.h, x, s)
 
+function update_barrier_gradient!(nlp::BarrierProblem, x, g, μ_old)
+  μ_new = get_barrier(nlp)
+  set_barrier!(nlp.h, μ_old)
+  add_grad!(nlp.h, x, g; α = -one(eltype(g)))
+  set_barrier!(nlp.h, μ_new)
+  add_grad!(nlp.h, x, g; α = one(eltype(g)))
+  return g
+end
+
 ## NLPModels API
 function NLPModels.obj(nlp::BarrierProblem, x)
   return obj(nlp.model, x) + obj(nlp.h, x)
