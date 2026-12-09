@@ -255,7 +255,7 @@ function SolverCore.solve!(
   primal_ktol = one(primal_tol)
 
   # Complementarity
-  μ_compl = T(0.1) # TODO: add as kwarg
+  μ_compl = T(0.2) # TODO: add as kwarg
   μ0 = T(0.1) # TODO: add as kwarg
   compl_tol = max(compl_inf_atol, atol) + max(compl_inf_rtol, rtol) * μ0
   compl_ktol_init = has_bounds(nlp) ? μ0 : compl_tol
@@ -401,6 +401,7 @@ function SolverCore.solve!(
 
     ## Update c(x) penalty parameter
     penalty_increase = false
+    first_increase = false
     if primal_feas > primal_ktol ||
        (dual_ktol ≤ dual_tol && compl_ktol ≤ compl_tol && primal_feas > primal_tol)
 
@@ -444,6 +445,8 @@ function SolverCore.solve!(
       set_barrier!(solver, compl_ktol)
     end
 
+    μ_barrier != compl_ktol && (first_increase = true)
+
     ## Extrapolation
     τ_extrap = extrapolate!(x, solver, τ, τ_old)
     τ_extrap && (primal_decrease = false)
@@ -472,8 +475,6 @@ function SolverCore.solve!(
       # Subsolver: Do not impose primal decrease
       primal_decrease = false
 
-      # Subsolver: Deactivate the aggressive regularization parameter update if sigma is too small
-      first_increase = false
     end
 
     # Initialize regularization parameter
