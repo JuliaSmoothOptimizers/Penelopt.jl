@@ -257,9 +257,13 @@ function SolverCore.solve!(
     get_primal_dual_sol!(s, y, solver.subsolver)
     σk = solver.subpb.model.data.σ
 
+    ## Check fraction to boundary
+    fraction_to_boundary = check_fraction_to_boundary(solver, xk, s)
+    ρk = fraction_to_boundary ? ρk : -T(Inf)
+
     # Step acceptance
     xkn .= xk .+ s
-    fkn, hkn = obj(nlp, xkn), h(xkn)
+    fkn, hkn = fraction_to_boundary ? (obj(nlp, xkn), h(xkn)) : (fk, hk)
     ckn = h.b
     mks = dot(∇fk, s) + ψ(s)
 
@@ -268,21 +272,20 @@ function SolverCore.solve!(
     Δobj = fhmax - (fkn + hkn) + max(1, abs(fhmax)) * 10 * eps(T)
     Δmod = fhmax - (fk + mks) + max(1, abs(fhmax)) * 10 * eps(T)
 
-    ρk = Δmod < 0 ? 0 : Δobj / Δmod
-    ρk = isfinite(Δobj) && isfinite(Δmod) ? ρk : -T(Inf)
+    if fraction_to_boundary
+      ρk = Δmod < 0 ? 0 : Δobj / Δmod
+      ρk = isfinite(Δobj) && isfinite(Δmod) ? ρk : -T(Inf)
 
-    ## Check step assumption 3.4
-    pos_def_check = Bool(solver.substats.solver_specific[:is_pos_def])
-    if !pos_def_check
-      # Step Assumption 3.1 in implementation paper:
-      # Δmod = f + τ‖c‖ - (f + ∇fᵀs + τ‖c + Js‖) ≥ 0.5 * ηC * dual_feas²
-      pos_def_check =
-        Δmod >= 1/2 * min(stats.dual_feas, 1)^2 * ms_ηC || is_active(watchdog_checkpoint)
+      ## Check step assumption 3.4
+      pos_def_check = Bool(solver.substats.solver_specific[:is_pos_def])
+      if !pos_def_check
+        # Step Assumption 3.1 in implementation paper:
+        # Δmod = f + τ‖c‖ - (f + ∇fᵀs + τ‖c + Js‖) ≥ 0.5 * ηC * dual_feas²
+        pos_def_check =
+          Δmod >= 1/2 * min(stats.dual_feas, 1)^2 * ms_ηC || is_active(watchdog_checkpoint)
+      end
+      ρk = pos_def_check ? ρk : zero(T)
     end
-    ρk = pos_def_check ? ρk : zero(T)
-
-    ## Check fraction to boundary
-    ρk = check_fraction_to_boundary(solver, xk, s) ? ρk : -T(Inf)
 
     if r2n_η1 ≤ ρk < Inf
       update_bound_multipliers!(solver, xk, s)
