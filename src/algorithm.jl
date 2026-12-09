@@ -399,21 +399,33 @@ function SolverCore.solve!(
     compl_feas = kkt_compl_feas!(solver)
     dual_feas = kkt_dual_feas!(solver)
 
-    ## Update c(x) penalty parameter
-    penalty_increase = false
+    # Update outer loop tolerances, penalty and barrier parameters.
+    primal_decrease = false
+    compl_decrease = false
     first_increase = false
-    if primal_feas > primal_ktol ||
-      (dual_ktol ≤ dual_tol && compl_ktol ≤ compl_tol && primal_feas > primal_tol)
 
-      penalty_increase = true
+    primal_is_max = primal_feas > compl_feas
+    compl_is_max = compl_feas > primal_feas
+    μ_barrier = get_barrier(solver)
+
+    if primal_is_max && (primal_feas > primal_ktol || ## Increase penalty
+      (dual_ktol ≤ dual_tol && compl_ktol ≤ compl_tol && primal_feas > primal_tol))
 
       # Update penalty parameter
-      τ = max(τ + τmin, norm(y, 1))
+      τ₊ = max(τ + τmin, norm(y, 1))
+      if extrapolate!(x, solver, τ₊, τ)
+        shift!(solver, x, y = y, c = solver.cn)
+
+        # Subsolver: Do not impose primal decrease
+        primal_decrease = false
+      else
+
+        # Subsolver: Impose primal decrease
+        primal_decrease = true
+      end
+      τ = τ₊
       set_penalty!(solver, τ)
       stalled = τ > τmax
-
-      # Subsolver: Impose primal decrease
-      primal_decrease = true
 
       # Subsolver: Activate the aggressive regularization parameter update if sigma is too small
       first_increase = true
@@ -422,12 +434,12 @@ function SolverCore.solve!(
       dual_ktol = dual_tol
       set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)
       dual_krtol = μ
-    end
 
-    ## Update barrier parameter
-    compl_decrease = false
-    if !penalty_increase # Only update μ if τ has not been increased
-      μ_barrier = get_barrier(solver)
+      # Reset barrier parameter
+      set_barrier!(solver, compl_ktol_init)
+
+    elseif compl_is_max && (μ_barrier > compl_tol || compl_feas > compl_tol) ## Decrease barrier
+
       # Case 1: μ is too small but complementarity is not.
       # Update μ below the tolerance to force the subsolver to reach the complementarity tolerance.
       if μ_barrier ≤ compl_tol && compl_feas > compl_tol
@@ -443,39 +455,35 @@ function SolverCore.solve!(
           max(min(μ_compl * μ_barrier, μ_barrier^(3//2)), min(compl_tol, μ_barrier))
       end
       set_barrier!(solver, compl_ktol)
-    end
 
-    μ_barrier != compl_ktol && (first_increase = true)
-
-    ## Extrapolation
-    τ_extrap = extrapolate!(x, solver, τ, τ_old)
-    τ_extrap && (primal_decrease = false)
-
-    if τ_extrap
-      shift!(solver, x, y = y, c = solver.cn)
-    elseif get_barrier(solver) != μ_old # barrier parameter has changed; update gradient and objective.
-      update_barrier_gradient!(solver, μ_old)
+      # Update objective and gradient to reflect the new barrier parameter.
+      update_barrier_gradient!(solver, μ_barrier)
       set_gradient!(solver, get_gradient(solver.subsolver))
       set_solver_specific!(
         solver.substats,
         :smooth_obj,
         fx + get_barrier_obj(solver, x),
       )
-    end
 
-    ## Tighten tolerances
-    if !penalty_increase
+      # Subsolver: Activate the aggressive regularization parameter update if sigma is too small
+      first_increase = true
+
+      # Update subsolver tolerance
+      dual_ktol = max(10 * compl_ktol, dual_tol)
+      set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)
+      dual_krtol = T(0)
+
+      # Reset primal tolerance to its initial value
+      primal_ktol = one(primal_tol)
+      set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
+
+    else ## Tigthen tolerances
+
       primal_ktol = max(μ*primal_feas, primal_tol)
-      # Tie the subproblem tolerance to μ, except at its floor where the final tolerance applies.
-      μ_new = get_barrier(solver)
-      dual_ktol = max(μ*dual_feas, μ_new > compl_tol ? 10 * μ_new : zero(T), dual_tol)
+      dual_ktol = max(μ*dual_feas, dual_tol)
       dual_krtol = T(0)
       set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
-      set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)
-
-      # Subsolver: Do not impose primal decrease
-      primal_decrease = false
-
+      set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)      
     end
 
     # Initialize regularization parameter
