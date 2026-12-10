@@ -188,7 +188,8 @@ function initialize_slack_variables!(solver::L2PenaltySolver, x::AbstractVector)
   c = get_constraints(solver) # (c(x), g(x) - s)
   n = get_nvar(slack_model.model)
   meta = slack_model.model.meta
-  s = view(x, (n+1):length(x)) # slack variables
+  ns = get_nvar(slack_model) - get_nvar(slack_model.model)
+  s = view(x, (length(x) - ns + 1):length(x))
 
   k = 0
   for J in (meta.jlow, meta.jupp, meta.jrng), j in J

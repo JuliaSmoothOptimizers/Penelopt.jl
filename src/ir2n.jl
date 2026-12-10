@@ -9,9 +9,11 @@ mutable struct PenaltyR2NSolver{
 } <: AbstractOptimizationSolver
   xk::V
   y::V
+  y_prev::V
   dual_res::V
   xkn::V
   s::V
+  s_full::V
   m_fh_hist::V
   subsolver::ST
   subpb::PB
@@ -29,9 +31,11 @@ function PenaltyR2NSolver(
   xk = similar(x0)
   ∇fk = similar(x0)
   y = zeros(T, get_ncon(penalty_nlp))
+  y_prev = similar(y)
   dual_res = similar(x0)
   xkn = similar(x0)
   s = similar(x0)
+  s_full = similar(s)
 
   m_fh_hist = fill(T(-Inf), m_monotone - 1)
 
@@ -47,9 +51,11 @@ function PenaltyR2NSolver(
   return PenaltyR2NSolver{T,V,typeof(subsolver),typeof(subpb),typeof(checkpoint)}(
     xk,
     y,
+    y_prev,
     dual_res,
     xkn,
     s,
+    s_full,
     m_fh_hist,
     subsolver,
     subpb,
@@ -237,13 +243,17 @@ function SolverCore.solve!(
       kwargs...,
     )
 
+    solver.y_prev .= y
     get_primal_dual_sol!(s, y, solver.subsolver)
+    solver.s_full .= s
 
     while solver.substats.status == :exception || !check_fraction_to_boundary(solver, xk, s)
 
       is_pos_def = Bool(solver.substats.solver_specific[:is_pos_def])
-      if solver.substats.status != :exception && is_pos_def
+      if solver.substats.status != :exception
         check_fraction_to_boundary(solver, xk, s; move_to_interior = true) # apply the same to y ?
+        α = norm(s) / norm(solver.s_full)
+        y .= solver.y_prev .+ α .* (y .- solver.y_prev)
         break
       end
 
@@ -292,7 +302,7 @@ function SolverCore.solve!(
     ρk = pos_def_check ? ρk : zero(T)
 
     if r2n_η1 ≤ ρk < Inf
-      update_bound_multipliers!(solver, xk, s)
+      update_bound_multipliers!(solver, xk, solver.s_full)
       xk .= xkn
 
       #update functions
@@ -350,7 +360,7 @@ function SolverCore.solve!(
           activate!(watchdog_checkpoint)
           save!(watchdog_checkpoint, mk, xk, y, stats)
           watchdog_checkpoint.m_fh_hist .= m_fh_hist
-          update_bound_multipliers!(solver, xk, s)
+          update_bound_multipliers!(solver, xk, solver.s_full)
           xk .= xkn
 
           #update functions
