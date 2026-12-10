@@ -272,6 +272,7 @@ function SolverCore.solve!(
       )
 
       get_primal_dual_sol!(s, y, solver.subsolver)
+      solver.s_full .= s          # add this
     end
 
     σk = solver.subpb.model.data.σ
@@ -368,11 +369,9 @@ function SolverCore.solve!(
           ckn = h.b
 
           shift!(mk, xk, y = y, c = ckn)
-
-        else
-          σk = σk * r2n_γ
         end
-      elseif first_increase && !is_active(watchdog_checkpoint)
+      end
+      if first_increase && !is_active(watchdog_checkpoint)
         σk = max(sqrt(stats.dual_feas), σk * r2n_γ)
         first_increase = false
       else
