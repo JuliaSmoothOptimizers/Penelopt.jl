@@ -53,7 +53,7 @@ function L2PenaltySolver(
   y = similar(x0, nlp.meta.ncon)
   ∇fk = similar(x0)
 
-  penalty_subproblem = L2PenalizedProblem(nlp) # f(x) + τ‖c(x)‖₂
+  penalty_subproblem = L2PenalizedProblem(nlp)
   substats = PenaltyR2NExecutionStats(penalty_subproblem)
   solver = PenaltyR2NSolver(
     penalty_subproblem;
@@ -88,13 +88,13 @@ include("logging.jl")
 
 Solve the equality-constrained problem
 
-    min f(x)  s.t.  c(x) = 0
+    min f(x)  s.t.  c(x) = b
 
 described by the `AbstractNLPModel` `nlp` (see
 [NLPModels.jl](https://github.com/JuliaSmoothOptimizers/NLPModels.jl)) with an exact
 ℓ₂-penalty method. At each outer iteration, the nonsmooth subproblem
 
-    min f(x) + τₖ‖c(x)‖₂
+    min f(x) + τₖ‖c(x) - b‖₂
 
 is solved approximately by a regularized Newton method (R2N), and the penalty parameter τₖ is
 updated. Variables may not have bounds, except fixed variables (`lvar[i] == uvar[i]`).
@@ -488,7 +488,7 @@ end
 """
     get_constraints(solver::L2PenaltySolver)
 
-Return c(x) at the current iterate of the subsolver.
+Return the equality residuals at the current iterate of the subsolver.
 """
 get_constraints(solver::L2PenaltySolver) = get_constraints(solver.subsolver)
 
@@ -519,8 +519,7 @@ end
 """
     initialize_constraints!(solver::L2PenaltySolver, x)
 
-Evaluate c(x) and J(x), so that they can be retrieved with `get_constraints`
-and `get_jacobian`.
+Evaluate the equality residuals and J(x) for `get_constraints` and `get_jacobian`.
 """
 initialize_constraints!(solver::L2PenaltySolver, x::AbstractVector) =
   initialize_constraints!(solver.subsolver, x)

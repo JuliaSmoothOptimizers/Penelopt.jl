@@ -435,7 +435,7 @@ end
 """
     get_constraints(solver::PenaltyR2NSolver)
 
-Return c(x) at the point around which the subproblem of `solver` is currently shifted.
+Return the equality residuals at the point around which the subproblem is shifted.
 """
 get_constraints(solver::PenaltyR2NSolver) = solver.subpb.h.b
 
@@ -456,7 +456,7 @@ get_gradient(solver::PenaltyR2NSolver) = solver.subpb.model.data.c
 """
     initialize_constraints!(solver::PenaltyR2NSolver, x)
 
-Evaluate c(x) and J(x) and store them in the subproblem of `solver`.
+Evaluate the equality residuals and J(x) and store them in the subproblem of `solver`.
 """
 initialize_constraints!(solver::PenaltyR2NSolver, x::AbstractVector) =
   shift!(solver.subpb.h, x)
