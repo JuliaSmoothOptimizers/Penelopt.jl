@@ -242,13 +242,6 @@ function SolverCore.solve!(
     σk = solver.subpb.model.data.σ
 
     while solver.substats.status == :exception || !check_fraction_to_boundary(solver, xk, s)
-      ## Fraction-to-boundary safeguard
-      # is_pos_def = Bool(solver.substats.solver_specific[:is_pos_def])
-      # if solver.substats.status != :exception && is_pos_def
-      #   check_fraction_to_boundary(solver, xk, s; move_to_interior = true)
-      #   break
-      # end
-      
       solver.subpb.model.data.σ *= ms_μσ
       solver.subpb.model.data.σ >= ms_σmax && break
       solve!(
@@ -262,9 +255,10 @@ function SolverCore.solve!(
         kwargs...,
         ms_α0 = solver.substats.solver_specific[:alpha_min],
       )
+
+      get_primal_dual_sol!(s, y, solver.subsolver)
     end
 
-    get_primal_dual_sol!(s, y, solver.subsolver)
     σk = solver.subpb.model.data.σ
     
     # Step acceptance
