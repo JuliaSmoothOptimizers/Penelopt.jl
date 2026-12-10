@@ -33,6 +33,31 @@ Moreover, it is assumed that $m \leq n$.
 
 The solver is based on the exact [penalty algorithm](https://en.wikipedia.org/wiki/Penalty_method).
 
+## Using Penelopt with JuMP
+
+Use `NLPModelsJuMP.Optimizer` with `Penelopt.L2PenaltySolver` for minimization
+problems with free variables and equality constraints whose normalized right-hand sides are zero.
+
+```julia
+using JuMP
+import NLPModelsJuMP
+import Penelopt
+
+model = Model(NLPModelsJuMP.Optimizer)
+set_attribute(model, "solver", Penelopt.L2PenaltySolver)
+@variable(model, x)
+@variable(model, y)
+@constraint(model, x == y)
+@objective(model, Min, (x - 1)^2 + y^2)
+optimize!(model)
+
+termination_status(model)  # LOCALLY_SOLVED
+value(x), value(y)         # approximately (0.5, 0.5)
+```
+
+For fixed variables or equalities with nonzero right-hand sides, use
+`Penelopt.L2Penalty(NLPModelsJuMP.MathOptNLPModel(model))` as in the [JuMP tutorial](docs/src/tutorials/JuMP.md).
+
 ## How to Cite
 
 If you use Penelopt.jl in your work, please cite using the reference given in [CITATION.cff](https://github.com/JuliaSmoothOptimizers/Penelopt.jl/blob/main/CITATION.cff).
