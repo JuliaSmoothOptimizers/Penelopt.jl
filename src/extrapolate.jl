@@ -126,7 +126,7 @@ function extrapolate!(
 
   # Step 5: Basic safeguard
   obj_extrap = obj(nlp, x_extrap)
-  cons!(nlp, x_extrap, solver.cn)
+  ψ.c!(solver.cn, x_extrap)
 
   if obj_extrap < Inf && norm(solver.cn) < Inf
     solver.x .= x_extrap

@@ -5,11 +5,11 @@ abstract type AbstractPenalizedProblem{T,S} <: AbstractNLPModel{T,S} end
 
 Given an NLP model `nlp` representing the equality constrained problem
 
-    minimize f(x) subject to c(x) = 0,
+    minimize f(x) subject to c(x) = b,
 
 construct the L2 penalty problem
 
-    minimize f(x) + τ‖c(x)‖₂.
+    minimize f(x) + τ‖c(x) - b‖₂.
 
 The L2PenalizedProblem is made of the following components:
 - `model`: the original NLP model `nlp`;
@@ -37,13 +37,11 @@ function L2PenalizedProblem(nlp::AbstractNLPModel{T,S}) where {T,S}
   A = SparseMatrixCOO(nlp.meta.ncon, nlp.meta.nvar, rows, cols, vals)
   b = similar(x0, eltype(x0), nlp.meta.ncon)
 
-  penalty = CompositeNormL2(
-    one(T),
-    (c, x) -> cons!(nlp, x, c),
-    (j, x) -> jac_coord!(nlp, x, j.vals),
-    A,
-    b,
-  )
+  function residual!(c, x)
+    cons!(nlp, x, c)
+    return c .-= get_lcon(nlp)
+  end
+  penalty = CompositeNormL2(one(T), residual!, (j, x) -> jac_coord!(nlp, x, j.vals), A, b)
   return L2PenalizedProblem(nlp, penalty, nlp.meta)
 end
 
