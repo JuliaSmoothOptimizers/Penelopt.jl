@@ -30,8 +30,8 @@ Preallocate all the memory needed to solve `nlp` with the exact ℓ₂-penalty m
 The solver can then be passed to [`solve!`](@ref) any number of times without further
 allocation, as long as the problem dimensions do not change. See [Preallocation](@ref).
 
-Unlike [`L2Penalty`](@ref), no preprocessing is applied: if `nlp` has fixed variables or
-shifted constraints, see [Fixed Variables](@ref) and [Shifted Constraints](@ref).
+If `nlp` has fixed variables, remove them before constructing the solver.
+See [Fixed Variables](@ref).
 
 # Keyword arguments
 These options determine the size of the workspace and can only be passed here, not to `solve!`:
@@ -143,7 +143,7 @@ function L2Penalty(
   end
 
   # Preprocessing
-  preprocessed_nlp = nlp |> remove_fixed_variables |> remove_constraint_shift
+  preprocessed_nlp = remove_fixed_variables(nlp)
 
   if qn_hessian_approximation == :bfgs
     preprocessed_nlp = CompactBFGSModel(
