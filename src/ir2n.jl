@@ -84,7 +84,7 @@ function SolverCore.solve!(
   σk::T = -one(T), # < 0 -> fallback to max(r2n_σ0, r2n_σmin)
   r2n_η1::T = √√eps(T),
   r2n_η2::T = isnothing(find_model(QuasiNewtonModel{T,V}, reg_nlp)) ? T(0.1) : T(0.9),
-  r2n_η3::T = T(0.9),
+  r2n_η3::T = r2n_η2,
   r2n_γ::T = T(3),
   r2n_watchdog::Bool = isnothing(find_model(NullHessianModel{T,V}, reg_nlp)),
   r2n_watchdog_max_iter::Int = 10,
@@ -199,7 +199,6 @@ function SolverCore.solve!(
 
     solved = primal_decrease ? solved && hk < h0 : solved
     solved = compl_decrease ? solved && get_complementarity(solver, xk) < c0 : solved
-    solved = solved && !is_active(watchdog_checkpoint)
 
     if solved
       set_status!(stats, :first_order)
@@ -241,6 +240,13 @@ function SolverCore.solve!(
     get_primal_dual_sol!(s, y, solver.subsolver)
 
     while solver.substats.status == :exception || !check_fraction_to_boundary(solver, xk, s)
+
+      is_pos_def = Bool(solver.substats.solver_specific[:is_pos_def])
+      if solver.substats.status != :exception && is_pos_def
+        check_fraction_to_boundary(solver, xk, s; move_to_interior = true) # apply the same to y ?
+        break
+      end
+
       solver.subpb.model.data.σ *= ms_μσ
       solver.subpb.model.data.σ >= ms_σmax && break
       solve!(
@@ -301,10 +307,7 @@ function SolverCore.solve!(
     end
 
     if ρk < r2n_η1 || ρk == Inf
-      if first_increase
-        σk = max(sqrt(stats.dual_feas), σk * r2n_γ)
-        first_increase = false
-      elseif r2n_watchdog &&
+      if r2n_watchdog &&
              ρk > -1 / eps(T) &&
              !is_active(watchdog_checkpoint) &&
              isfinite(fkn) &&
@@ -359,6 +362,9 @@ function SolverCore.solve!(
         else
           σk = σk * r2n_γ
         end
+      elseif first_increase && !is_active(watchdog_checkpoint)
+        σk = max(sqrt(stats.dual_feas), σk * r2n_γ)
+        first_increase = false
       else
         σk = σk * r2n_γ
       end
