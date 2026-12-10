@@ -1,3 +1,5 @@
+using ADNLPModels, NLPModelsTest, Penelopt, Test
+
 @testset "FixedVariableEliminationModel" begin
 
   nvar = 10
@@ -17,7 +19,7 @@
   @test length(nlp_fixed.meta.ifix) > 0
 
   # Construct a model with the fixed variables eliminated
-  nlp_no_fixed = remove_fixed_variables(nlp_fixed)
+  nlp_no_fixed = Penelopt.remove_fixed_variables(nlp_fixed)
 
   # Make sure the problem has no fixed variables
   @test length(nlp_no_fixed.meta.ifix) == 0

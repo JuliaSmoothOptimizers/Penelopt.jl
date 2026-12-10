@@ -1,4 +1,10 @@
+using CUTEst, LinearAlgebra, NLPModels, Penelopt, SolverCore, Test
+
+include("allocations-macro.jl")
+
 const tol = 1e-3
+
+primal_residual(nlp, x) = cons(nlp, x) - get_lcon(nlp)
 
 dual_residual(nlp, x, y) =
   nlp.meta.ncon > 0 ? jtprod(nlp, x, y) + grad(nlp, x) : grad(nlp, x)
@@ -36,10 +42,10 @@ function test_problem(
       @test norm(stats.multipliers - dual_solution) ≤ 100*tol
       @test norm(dual_residual(nlp, stats.solution, stats.multipliers), Inf) ≤ 100*tol
     end
-    @test stats.primal_feas == norm(cons(nlp, stats.solution), Inf)
+    @test stats.primal_feas == norm(primal_residual(nlp, stats.solution), Inf)
 
     # Test stability and allocations
-    preprocessed_nlp = nlp |> remove_fixed_variables |> remove_constraint_shift
+    preprocessed_nlp = Penelopt.remove_fixed_variables(nlp)
     null_model = NullHessianModel(preprocessed_nlp)
 
     solver = L2PenaltySolver(null_model, linear_solver = linear_solver)
@@ -63,7 +69,8 @@ function test_problem(
       solve!(solver, null_model, stats_optimized, atol = T(1e-3), rtol = T(1e-3), τ0 = T(1.0))
     end
 
-    stats_optimized.solution = recover_full_solution(null_model, stats_optimized.solution)
+    stats_optimized.solution =
+      Penelopt.recover_full_solution(null_model, stats_optimized.solution)
 
     # Test that the second calling form gives the same output
     @test stats_optimized.status == stats.status
@@ -95,11 +102,12 @@ function test_problem(
         @test norm(stats.multipliers - dual_solution) ≤ 100*tol
         @test norm(dual_residual(nlp, stats.solution, stats.multipliers), Inf) ≤ 100*tol
       end
-      @test abs(stats.primal_feas - norm(cons(nlp, stats.solution), Inf)) ≤ 1000*tol
+      @test abs(stats.primal_feas - norm(primal_residual(nlp, stats.solution), Inf)) ≤
+            1000*tol
       @test stats.solver_specific[:n_fact] > 0
 
       # Test stability and allocations
-      preprocessed_nlp = nlp |> remove_fixed_variables |> remove_constraint_shift
+      preprocessed_nlp = Penelopt.remove_fixed_variables(nlp)
       LBFGS_model = CompactBFGSModel(preprocessed_nlp)
 
       solver = L2PenaltySolver(LBFGS_model, linear_solver = linear_solver)
@@ -131,7 +139,7 @@ function test_problem(
       end
 
       stats_optimized.solution =
-        recover_full_solution(LBFGS_model, stats_optimized.solution)
+        Penelopt.recover_full_solution(LBFGS_model, stats_optimized.solution)
 
       # Test that the second calling form gives the same output
       @test stats_optimized.status == stats.status
@@ -162,11 +170,12 @@ function test_problem(
       @test norm(stats.multipliers - dual_solution) ≤ 100*tol
       @test norm(dual_residual(nlp, stats.solution, stats.multipliers), Inf) ≤ 100*tol
     end
-    @test abs(stats.primal_feas - norm(cons(nlp, stats.solution), Inf)) ≤ 1000*tol
+    @test abs(stats.primal_feas - norm(primal_residual(nlp, stats.solution), Inf)) ≤
+          1000*tol
     @test stats.solver_specific[:n_fact] > 0
 
     # Test stability and allocations
-    preprocessed_nlp = nlp |> remove_fixed_variables |> remove_constraint_shift
+    preprocessed_nlp = Penelopt.remove_fixed_variables(nlp)
 
     solver = L2PenaltySolver(preprocessed_nlp, linear_solver = linear_solver)
     stats_optimized = PeneloptExecutionStats(preprocessed_nlp)
@@ -204,7 +213,7 @@ function test_problem(
     end
 
     stats_optimized.solution =
-      recover_full_solution(preprocessed_nlp, stats_optimized.solution)
+      Penelopt.recover_full_solution(preprocessed_nlp, stats_optimized.solution)
 
     # Test that the second calling form gives the same output
     @test stats_optimized.status == stats.status
@@ -220,7 +229,7 @@ function test_problem(
   finalize(nlp)
 end
 
-function test_cutest(; linear_solver::Symbol = mumps, T = Float64)
+function test_cutest(; linear_solver::Symbol = :mumps, T = Float64)
   # Test a simple problem
   @testset "BT1" begin
     primal_solution = T[1, 0]
@@ -354,4 +363,8 @@ function test_cutest(; linear_solver::Symbol = mumps, T = Float64)
       T = T,
     )
   end
+end
+
+if abspath(PROGRAM_FILE) == @__FILE__
+  test_cutest()
 end

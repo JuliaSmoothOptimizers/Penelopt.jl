@@ -144,32 +144,8 @@ solution_full = Penelopt.recover_full_solution(nlp_no_fixed, stats.solution)
 
 ## Shifted Constraints
 
-If some of your equality constraints are written as $c_i(x) = v_i$ for some constant $v_i \neq 0$, Penelopt.jl automatically reformulates them as $c_i(x) - v_i = 0$ internally.
-
-```@example shifted
-using ADNLPModels, Penelopt
-
-# NLP model with a shifted constraint c(x) = 5
-nlp = ADNLPModel(x -> sum(x .^ 2), ones(5), x -> [sum(x .^ 3)], [5.0], [5.0])
-
-# You can check whether a problem has shifted constraints from its `meta`
-any(!iszero, nlp.meta.lcon) || any(!iszero, nlp.meta.ucon)
-```
-The reformulation is done automatically when calling the solver. If you wish to use a [preallocated solver](performance.md#preallocation) you are responsible for constructing the reformulated problem yourself.
-
-```@example shifted
-nlp_no_shift = Penelopt.remove_constraint_shift(nlp)
-
-solver = L2PenaltySolver(nlp_no_shift)
-stats = PeneloptExecutionStats(nlp_no_shift)
-
-solve!(solver, nlp_no_shift, stats)
-```
-
-If your problem has both fixed variables and shifted constraints, compose the two functions; the order does not matter.
-```julia
-nlp_preprocessed = nlp |> Penelopt.remove_fixed_variables |> Penelopt.remove_constraint_shift
-```
+For an equality `c(x) = b`, both `L2Penalty` and the preallocated `L2PenaltySolver`
+use the residual `c(x) - b` directly. Pass the original constraint and its right-hand side.
 
 ## Quasi-Newton Approximations
 
@@ -221,7 +197,7 @@ julia> solve!(solver, nlp_bfgs, stats)
 ```
 
 !!! danger "Quasi-Newton approximations and preprocessing"
-    Apply `remove_fixed_variables` and `remove_constraint_shift` before constructing a quasi-Newton approximation, not after.
+    If the model has fixed variables, apply `remove_fixed_variables` before constructing a quasi-Newton approximation.
     The quasi-Newton approximation is built for whatever problem you pass it; it will not be valid for the original, unpreprocessed problem.
 
 ## Multiple Precision Support

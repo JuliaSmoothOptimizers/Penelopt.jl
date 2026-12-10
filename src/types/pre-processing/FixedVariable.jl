@@ -176,7 +176,7 @@ end
 
 Return `x` mapped back to the original variable space, restoring any fixed
 variables to their bound. Unwraps through any number of `get_model`-defined
-wrappers (e.g. `ShiftedConstraintModel`, `QuasiNewtonModel`) to find the
+wrappers (e.g. `QuasiNewtonModel`) to find the
 underlying `FixedVariableEliminationModel`. Returns `x` unchanged if none
 is found.
 """
