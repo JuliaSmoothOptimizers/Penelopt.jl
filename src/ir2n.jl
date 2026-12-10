@@ -239,7 +239,6 @@ function SolverCore.solve!(
     )
 
     get_primal_dual_sol!(s, y, solver.subsolver)
-    σk = solver.subpb.model.data.σ
 
     while solver.substats.status == :exception || !check_fraction_to_boundary(solver, xk, s)
       solver.subpb.model.data.σ *= ms_μσ
