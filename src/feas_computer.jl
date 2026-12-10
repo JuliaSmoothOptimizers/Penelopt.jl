@@ -179,3 +179,30 @@ function move_to_interior!(
     end
   end
 end
+
+function initialize_slack_variables!(solver::L2PenaltySolver, x::AbstractVector)
+
+  slack_model = find_model(SlackModel, solver.subpb)
+  isnothing(slack_model) && return
+
+  c = get_constraints(solver) # (c(x), g(x) - s)
+  n = get_nvar(slack_model.model)
+  meta = slack_model.model.meta
+  s = view(x, (n+1):length(x)) # slack variables
+
+  k = 0
+  for J in (meta.jlow, meta.jupp, meta.jrng), j in J
+    k += 1
+    c[j] += s[k]          # c[j] = g_j(x)
+    s[k] = c[j]           # slack starts at g_j(x)
+  end
+
+  move_to_interior!(solver, x)                   # clamp the slacks into their bounds
+
+  k = 0
+  for J in (meta.jlow, meta.jupp, meta.jrng), j in J
+    k += 1
+    c[j] -= s[k]          # c[j] = g_j(x) - s_k (nonzero only where the clamp moved s_k)
+  end
+
+end

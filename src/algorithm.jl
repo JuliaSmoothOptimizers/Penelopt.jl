@@ -240,6 +240,8 @@ function SolverCore.solve!(
   fx = obj(nlp, x)                   # f(x)
   hx = norm(get_constraints(solver)) # ‖c(x)‖₂
 
+  # initialize_slack_variables!(solver, x)
+
   set_iter!(stats, 0)
   rem_eval = max_eval
   start_time = time()
