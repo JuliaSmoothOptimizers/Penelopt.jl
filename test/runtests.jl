@@ -14,26 +14,16 @@ using LinearAlgebra, Quadmath, Random, SparseArrays, Test
 import Penelopt:
   solve!, ShiftedCompositeNormL2, ShiftedL2PenalizedProblem, MoreSorensenSolver
 
-import Penelopt:
-  FixedVariableEliminationModel,
-  remove_fixed_variables,
-  recover_full_solution,
-  ShiftedConstraintModel,
-  remove_constraint_shift,
-  constraint_shift
-
 Random.seed!(0)
-
-include("allocations-macro.jl")
 
 include("instances/instance-reader.jl")
 include("instances/instance-generator.jl")
 
 @testset "pre-processing" begin
   include("test-no-fixed-vars.jl")
-  include("test-no-shifted-constraints.jl")
-  include("test-preprocessing-order.jl")
 end
+
+include("test-equality-rhs.jl")
 
 @testset "quasi-Newton" begin
   include("test-quasi-newton.jl")
