@@ -75,6 +75,13 @@ function add_grad!(φ::LogBarrier, x, g; α = one(eltype(g)))
   end
 end
 
+function add_dual_grad!(φ::LogBarrier, x, g; α = one(eltype(g)))
+  for i in eachindex(x)
+    isfinite(φ.l[i]) && (g[i] -= α * φ.z_l[i])
+    isfinite(φ.u[i]) && (g[i] += α * φ.z_u[i])
+  end
+end
+
 function add_hess_diag!(φ::LogBarrier, x, d)
   for i in eachindex(x)
     isfinite(φ.l[i]) && (d[i] += primal_dual_ratio(x[i] - φ.l[i], φ.z_l[i]))
@@ -85,7 +92,7 @@ end
 function update_bound_multipliers!(φ::LogBarrier, x, s)
   T = eltype(x)
   τ = max(T(0.99), 1 - φ.μ)
-  alpha_l, alpha_u = one(T), one(T)
+  alpha = one(T)
   l, u, z_l, z_u, d_l, d_u = φ.l, φ.u, φ.z_l, φ.z_u, φ.d_l, φ.d_u
   for i in eachindex(x)
     d_l[i] =
@@ -96,20 +103,24 @@ function update_bound_multipliers!(φ::LogBarrier, x, s)
       isfinite(u[i]) ?
       -dlogbarrier(u[i] - x[i], φ.μ) - z_u[i] +
       primal_dual_ratio(φ.u[i] - x[i], z_u[i]) * s[i] : zero(T)
-    d_l[i] < 0 && (alpha_l = min(alpha_l, -τ * z_l[i] / d_l[i]))
-    d_u[i] < 0 && (alpha_u = min(alpha_u, -τ * z_u[i] / d_u[i]))
+    d_l[i] < 0 && (alpha = min(alpha, -τ * z_l[i] / d_l[i]))
+    d_u[i] < 0 && (alpha = min(alpha, -τ * z_u[i] / d_u[i]))
   end
-  φ.z_l .+= alpha_l .* φ.d_l
-  φ.z_u .+= alpha_u .* φ.d_u
+  φ.z_l .+= alpha .* φ.d_l
+  φ.z_u .+= alpha .* φ.d_u
 end
 
-function check_fraction_to_boundary(φ::LogBarrier, x, s)
+function check_fraction_to_boundary(φ::LogBarrier, x, s; move_to_interior = false)
   T = eltype(x)
-  τ = max(T(0.99), 1 - φ.μ)
-  check = true
+  τ, alpha = max(T(0.99), 1 - φ.μ), one(T)
   for i in eachindex(x)
-    isfinite(φ.l[i]) && s[i] < -τ * (x[i] - φ.l[i]) && (check = false)
-    isfinite(φ.u[i]) && s[i] > τ * (φ.u[i] - x[i]) && (check = false)
+    isfinite(φ.l[i]) && s[i] < 0 && (alpha = min(alpha, -τ * (x[i] - φ.l[i]) / s[i]))
+    isfinite(φ.u[i]) && s[i] > 0 && (alpha = min(alpha, τ * (φ.u[i] - x[i]) / s[i]))
+  end
+  check = alpha == one(T)
+  if move_to_interior && !check
+    s .*= alpha                    # largest step that keeps x + s strictly inside
+    check = true
   end
   return check
 end

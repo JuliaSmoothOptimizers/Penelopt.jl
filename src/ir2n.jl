@@ -238,7 +238,17 @@ function SolverCore.solve!(
       kwargs...,
     )
 
-    while solver.substats.status == :exception
+    get_primal_dual_sol!(s, y, solver.subsolver)
+    σk = solver.subpb.model.data.σ
+
+    while solver.substats.status == :exception || !check_fraction_to_boundary(solver, xk, s)
+      ## Fraction-to-boundary safeguard
+      # is_pos_def = Bool(solver.substats.solver_specific[:is_pos_def])
+      # if solver.substats.status != :exception && is_pos_def
+      #   check_fraction_to_boundary(solver, xk, s; move_to_interior = true)
+      #   break
+      # end
+      
       solver.subpb.model.data.σ *= ms_μσ
       solver.subpb.model.data.σ >= ms_σmax && break
       solve!(
@@ -256,14 +266,10 @@ function SolverCore.solve!(
 
     get_primal_dual_sol!(s, y, solver.subsolver)
     σk = solver.subpb.model.data.σ
-
-    ## Check fraction to boundary
-    fraction_to_boundary = check_fraction_to_boundary(solver, xk, s)
-    ρk = fraction_to_boundary ? ρk : -T(Inf)
-
+    
     # Step acceptance
     xkn .= xk .+ s
-    fkn, hkn = fraction_to_boundary ? (obj(nlp, xkn), h(xkn)) : (fk, hk)
+    fkn, hkn = obj(nlp, xkn), h(xkn)
     ckn = h.b
     mks = dot(∇fk, s) + ψ(s)
 
@@ -272,20 +278,19 @@ function SolverCore.solve!(
     Δobj = fhmax - (fkn + hkn) + max(1, abs(fhmax)) * 10 * eps(T)
     Δmod = fhmax - (fk + mks) + max(1, abs(fhmax)) * 10 * eps(T)
 
-    if fraction_to_boundary
-      ρk = Δmod < 0 ? 0 : Δobj / Δmod
-      ρk = isfinite(Δobj) && isfinite(Δmod) ? ρk : -T(Inf)
 
-      ## Check step assumption 3.4
-      pos_def_check = Bool(solver.substats.solver_specific[:is_pos_def])
-      if !pos_def_check
-        # Step Assumption 3.1 in implementation paper:
-        # Δmod = f + τ‖c‖ - (f + ∇fᵀs + τ‖c + Js‖) ≥ 0.5 * ηC * dual_feas²
-        pos_def_check =
-          Δmod >= 1/2 * min(stats.dual_feas, 1)^2 * ms_ηC || is_active(watchdog_checkpoint)
-      end
-      ρk = pos_def_check ? ρk : zero(T)
+    ρk = Δmod < 0 ? 0 : Δobj / Δmod
+    ρk = isfinite(Δobj) && isfinite(Δmod) ? ρk : -T(Inf)
+
+    ## Check step assumption 3.4
+    pos_def_check = Bool(solver.substats.solver_specific[:is_pos_def])
+    if !pos_def_check
+      # Step Assumption 3.1 in implementation paper:
+      # Δmod = f + τ‖c‖ - (f + ∇fᵀs + τ‖c + Js‖) ≥ 0.5 * ηC * dual_feas²
+      pos_def_check =
+        Δmod >= 1/2 * min(stats.dual_feas, 1)^2 * ms_ηC || is_active(watchdog_checkpoint)
     end
+    ρk = pos_def_check ? ρk : zero(T)
 
     if r2n_η1 ≤ ρk < Inf
       update_bound_multipliers!(solver, xk, s)
@@ -303,10 +308,7 @@ function SolverCore.solve!(
     end
 
     if ρk < r2n_η1 || ρk == Inf
-      if first_increase
-        σk = max(sqrt(stats.dual_feas), σk * r2n_γ)
-        first_increase = false
-      elseif r2n_watchdog &&
+      if r2n_watchdog &&
              ρk > -1 / eps(T) &&
              !is_active(watchdog_checkpoint) &&
              isfinite(fkn) &&
@@ -361,6 +363,9 @@ function SolverCore.solve!(
         else
           σk = σk * r2n_γ
         end
+      elseif first_increase
+        σk = max(sqrt(stats.dual_feas), σk * r2n_γ)
+        first_increase = false
       else
         σk = σk * r2n_γ
       end
@@ -527,10 +532,10 @@ function get_complementarity(solver::PenaltyR2NSolver, x::AbstractVector)
   return complementarity(barrier_nlp.h, x)
 end
 
-function check_fraction_to_boundary(solver::PenaltyR2NSolver, x, s)
+function check_fraction_to_boundary(solver::PenaltyR2NSolver, x, s; move_to_interior = false)
   barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb.parent)
   @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
-  return check_fraction_to_boundary(barrier_nlp.h, x, s)
+  return check_fraction_to_boundary(barrier_nlp.h, x, s; move_to_interior = move_to_interior)
 end
 
 """

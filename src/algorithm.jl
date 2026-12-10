@@ -269,10 +269,15 @@ function SolverCore.solve!(
   # Dual feasibility
   set_solver_specific!(solver.substats, :smooth_obj, fx + px)
 
-  compute_barrier_gradient!(solver, x)
+  compute_dual_barrier_gradient!(solver, x) # ∇f - z_l + z_u, for the least-squares y0
   initialize_multipliers!(solver)
   dual_feas = least_square_dual_feas!(solver)
   set_multipliers!(solver.subsolver, y)
+
+  # Back to ∇f + ∇φ(x; μ) for the subproblem model
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
+  add_dual_grad!(barrier_nlp.h, x, get_gradient(solver); α = -one(T))   # undo -z_l + z_u
+  add_grad!(barrier_nlp.h, x, get_gradient(solver))                    # add ∇φ(x; μ)
 
   dual_tol = max(dual_inf_atol, atol) + max(dual_inf_rtol, rtol) * dual_feas
   μ_barrier = get_barrier(solver)
@@ -437,6 +442,13 @@ function SolverCore.solve!(
 
       # Reset barrier parameter
       set_barrier!(solver, compl_ktol_init)
+      update_barrier_gradient!(solver, μ_barrier)
+      set_gradient!(solver, get_gradient(solver.subsolver))
+      set_solver_specific!(
+        solver.substats,
+        :smooth_obj,
+        fx + get_barrier_obj(solver, x),
+      )
 
     elseif compl_is_max && (μ_barrier > compl_tol || compl_feas > compl_tol) ## Decrease barrier
 
@@ -621,10 +633,10 @@ function get_barrier_obj(solver::L2PenaltySolver, x::AbstractVector)
   return obj(barrier_nlp.h, x)
 end
 
-function compute_barrier_gradient!(solver::L2PenaltySolver, x::AbstractVector)
+function compute_dual_barrier_gradient!(solver::L2PenaltySolver, x::AbstractVector)
   barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
   @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
-  grad!(barrier_nlp, x, get_gradient(solver))
+  dual_grad!(barrier_nlp, x, get_gradient(solver))
 end
 
 function initialize_bound_multipliers!(solver::L2PenaltySolver)

@@ -75,6 +75,12 @@ function NLPModels.grad!(nlp::BarrierProblem, x, g)
   return g
 end
 
+function dual_grad!(nlp::BarrierProblem, x, g)
+  grad!(nlp.model, x, g)
+  add_dual_grad!(nlp.h, x, g)
+  return g
+end
+
 function NLPModels.hess_structure!(
   nlp::BarrierProblem,
   rows::Vector{Int},
