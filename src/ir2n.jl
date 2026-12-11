@@ -356,6 +356,7 @@ function SolverCore.solve!(
           ckn = h.b
 
           shift!(mk, xk, y = y, c = ckn)
+          update_bound_multipliers!(solver, xk, solver.s_full)
 
         else
           σk = σk * r2n_γ
