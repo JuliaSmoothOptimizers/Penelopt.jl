@@ -461,9 +461,9 @@ function SolverCore.solve!(
       first_increase = false
     end
 
-    # Check whether the primal feasibility has decreased. If not, increase the penalty parameter more aggressively.
-    if primal_feas > primal_ktol && hx_prev < hx
-      τmin *= 10
+    # Check whether the primal feasibility is stalling. If so, increase the penalty parameter more aggressively.
+    if primal_feas > primal_ktol && hx / hx_prev > T(0.99)
+      τmin *= 100
       set_status!(solver.substats, :unknown)
     end
 

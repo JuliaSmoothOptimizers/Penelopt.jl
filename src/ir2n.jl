@@ -325,27 +325,16 @@ function SolverCore.solve!(
       if first_increase
         σk = max(sqrt(stats.dual_feas), σk * r2n_γ)
         first_increase = false
-      elseif r2n_watchdog &&
-             ρk > -1 / eps(T) &&
-             !is_active(watchdog_checkpoint) &&
-             isfinite(fkn) &&
-             isfinite(hkn)
+      elseif r2n_watchdog && ρk > -1 / eps(T) && !is_active(watchdog_checkpoint) && isfinite(fkn) && isfinite(hkn)
 
         # Check acceptance w.r.t f
         # Predicted decrease: f - (f + ∇fᵀs) = -∇fᵀs
-        pk, pkn = get_ir_obj(solver, xk), get_ir_obj(solver, xkn)
-        pgk = get_ir_grad!(solver, xk)
-
-        fk_obj, fkn_obj = fk - pk, fkn - pkn
-        ∇fk .-= pgk
-
         d∇fks = dot(∇fk, s)
         fρk =
           d∇fks <= 0 ?
-          (fk_obj - fkn_obj + max(1, abs(fk)) * 10 * eps(T))/(
+          (fk - fkn + max(1, abs(fk)) * 10 * eps(T))/(
             -d∇fks + max(1, abs(fk)) * 10 * eps(T)
           ) : zero(T)
-        ∇fk .+= pgk
 
         # Check acceptance w.r.t. h
         # Predicted decrease: τ‖c‖ - τ‖c + Js‖ = hk - ψ(s)
@@ -356,19 +345,10 @@ function SolverCore.solve!(
             dψks + max(1, abs(hk)) * 10 * eps(T)
           ) : zero(T)
 
-        # Check acceptance w.r.t. the inequality relaxation model
-        d∇pks = dot(pgk, s)
-        pρk =
-          (d∇pks <= 0 && pk != pkn) ?
-          (pk - pkn + max(1, abs(pk)) * 10 * eps(T))/(
-            -d∇pks + max(1, abs(pk)) * 10 * eps(T)
-          ) : zero(T)
-
-        if (r2n_η3 ≤ fρk < Inf || r2n_η3 ≤ hρk < Inf) # Activate watchdog
+        if r2n_η3 ≤ fρk < Inf || r2n_η3 ≤ hρk < Inf # Activate watchdog
           activate!(watchdog_checkpoint)
           save!(watchdog_checkpoint, mk, xk, y, stats)
           watchdog_checkpoint.m_fh_hist .= m_fh_hist
-          update_bound_multipliers!(solver, xk, solver.s_full)
           xk .= xkn
 
           #update functions
@@ -376,6 +356,7 @@ function SolverCore.solve!(
           ckn = h.b
 
           shift!(mk, xk, y = y, c = ckn)
+
         else
           σk = σk * r2n_γ
         end
