@@ -80,6 +80,8 @@ function SolverCore.solve!(
   x::V = reg_nlp.model.meta.x0,
   atol::T = √eps(T),
   rtol::T = √eps(T),
+  compl_atol::T = √eps(T),
+  compl_rtol::T = √eps(T),
   print_level::Int = 0,
   r2n_verbose::Int = 1,
   r2n_max_iter::Int = 1000,
@@ -100,7 +102,6 @@ function SolverCore.solve!(
   r2n_nmax_tiny_step::Int = 2,
   is_shifted::Bool = false,
   primal_decrease::Bool = false,
-  compl_decrease::Bool = false,
   first_increase::Bool = true,
 
   ## Subsolver arguments
@@ -193,18 +194,21 @@ function SolverCore.solve!(
     # Check stopping criteria
     set_primal_residual!(stats, norm(ψ.b, Inf))
     compute_dual_feas!(solver, stats)
+    μ_compl_feas = complementarity(barrier, xk; μ = barrier.μ)
 
     solved =
-      stats.dual_feas ≤ atol && complementarity(barrier, xk; μ = barrier.μ) ≤ 10 * barrier.μ
+      stats.dual_feas ≤ atol && μ_compl_feas ≤ compl_atol
 
     if stats.iter == 0
       atol += stats.dual_feas * rtol
       atol = min(atol, one(T))
       set_solver_specific!(stats, :dual_ktol, atol)
+
+      compl_atol += μ_compl_feas * compl_rtol
+      compl_atol = min(compl_atol, one(T))
     end
 
     solved = primal_decrease ? solved && hk < h0 : solved
-    solved = compl_decrease ? solved && get_complementarity(solver, xk) < c0 : solved
 
     if solved
       set_status!(stats, :first_order)
@@ -318,7 +322,10 @@ function SolverCore.solve!(
     end
 
     if ρk < r2n_η1 || ρk == Inf
-      if r2n_watchdog &&
+      if first_increase
+        σk = max(sqrt(stats.dual_feas), σk * r2n_γ)
+        first_increase = false
+      elseif r2n_watchdog &&
              ρk > -1 / eps(T) &&
              !is_active(watchdog_checkpoint) &&
              isfinite(fkn) &&
@@ -369,11 +376,9 @@ function SolverCore.solve!(
           ckn = h.b
 
           shift!(mk, xk, y = y, c = ckn)
+        else
+          σk = σk * r2n_γ
         end
-      end
-      if first_increase && !is_active(watchdog_checkpoint)
-        σk = max(sqrt(stats.dual_feas), σk * r2n_γ)
-        first_increase = false
       else
         σk = σk * r2n_γ
       end

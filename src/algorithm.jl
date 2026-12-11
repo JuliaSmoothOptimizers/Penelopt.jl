@@ -250,27 +250,27 @@ function SolverCore.solve!(
 
   ## Compute Feasibility
 
-  ### Primal feasibility
-  primal_feas = kkt_primal_feas!(solver)
-
-  primal_tol = max(primal_inf_atol, atol) + max(primal_inf_rtol, rtol) * primal_feas
-  primal_ktol = one(primal_tol)
-
   # Complementarity
   μ_compl = T(0.2) # TODO: add as kwarg
-  μ0 = T(0.1) # TODO: add as kwarg
-  compl_tol = max(compl_inf_atol, atol) + max(compl_inf_rtol, rtol) * μ0
-  compl_ktol_init = has_bounds(nlp) ? μ0 : compl_tol
-  compl_ktol = compl_ktol_init
-  set_barrier!(solver, compl_ktol)
+  μ_barrier = has_bounds(nlp) ? T(0.1) : T(0) # TODO: add as kwarg
+  compl_tol = max(compl_inf_atol, atol) + max(compl_inf_rtol, rtol) * μ_barrier
+  compl_ktol = max(one(compl_tol), compl_tol, 10 * μ_barrier)
+  compl_krtol = T(0)
+
+  set_barrier!(solver, μ_barrier)
   z_l, z_u = initialize_bound_multipliers!(solver)
   px = get_barrier_obj(solver, x)         # Φ(x; μ_barrier)
+  set_solver_specific!(solver.substats, :smooth_obj, fx + px)
 
   compl_feas = kkt_compl_feas!(solver)
 
-  # Dual feasibility
-  set_solver_specific!(solver.substats, :smooth_obj, fx + px)
+  # Primal feasibility
+  primal_feas = kkt_primal_feas!(solver)
 
+  primal_tol = max(primal_inf_atol, atol) + max(primal_inf_rtol, rtol) * primal_feas
+  primal_ktol = max(one(primal_tol), primal_tol, 10 * μ_barrier)
+
+  # Dual feasibility #TODO add the grradient logic to `initialize_multipliers!`
   compute_dual_barrier_gradient!(solver, x) # ∇f - z_l + z_u, for the least-squares y0
   initialize_multipliers!(solver)
   dual_feas = least_square_dual_feas!(solver)
@@ -282,11 +282,10 @@ function SolverCore.solve!(
   add_grad!(barrier_nlp.h, x, get_gradient(solver))                    # add ∇φ(x; μ)
 
   dual_tol = max(dual_inf_atol, atol) + max(dual_inf_rtol, rtol) * dual_feas
-  μ_barrier = get_barrier(solver)
-  dual_ktol = min(
+  dual_ktol = max(min(
     one(dual_tol),
-    max(μ * dual_feas, μ_barrier > compl_tol ? 10 * μ_barrier : zero(T), dual_tol),
-  )
+    max(μ * dual_feas, dual_tol),
+  ), 10 * μ_barrier)
   dual_krtol = T(0)
 
   set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
@@ -324,7 +323,7 @@ function SolverCore.solve!(
   not_desc = false
   primal_decrease = false
   compl_decrease = false
-  first_increase = true
+  first_increase = (μ_barrier == zero(T))
   stalled = false
 
   set_status!(
@@ -355,12 +354,13 @@ function SolverCore.solve!(
       x = x,
       atol = dual_ktol,
       rtol = dual_krtol,
+      compl_atol = compl_ktol,
+      compl_rtol = compl_krtol,
       max_time = max_time - stats.elapsed_time,
       max_eval = rem_eval,
       print_level = print_level - 1,
       is_shifted = true,
       primal_decrease = primal_decrease,
-      compl_decrease = compl_decrease,
       first_increase = first_increase,
       σk = σk,
       kwargs...,
@@ -370,15 +370,9 @@ function SolverCore.solve!(
       τ *= 10
       set_penalty!(solver, τ)
       σk = -one(T)
-      compl_ktol = compl_ktol_init
-      set_barrier!(solver, compl_ktol)
-      compl_decrease = false
 
-      # Restart from the outer bound multipliers, as for x and y (before the Hessian is re-evaluated).
       z_l .= solver.z_l
       z_u .= solver.z_u
-
-      px = get_barrier_obj(solver, x)     # Φ(x;μ_barrier)
       set_solver_specific!(solver.substats, :smooth_obj, fx + px)
       shift!(solver, x, y = y)
 
@@ -406,18 +400,7 @@ function SolverCore.solve!(
     compl_feas = kkt_compl_feas!(solver)
     dual_feas = kkt_dual_feas!(solver)
 
-    # Update outer loop tolerances, penalty and barrier parameters.
-    primal_decrease = false
-    compl_decrease = false
-    first_increase = false
-
-    primal_is_max = primal_feas > compl_feas
-    compl_is_max = compl_feas > primal_feas
-    μ_barrier = get_barrier(solver)
-
-    if primal_is_max && (primal_feas > primal_ktol || ## Increase penalty
-      (dual_ktol ≤ dual_tol && compl_ktol ≤ compl_tol && primal_feas > primal_tol))
-
+     if primal_feas > primal_ktol || (dual_ktol ≤ dual_tol && compl_ktol ≤ compl_tol && primal_feas > primal_tol)
       # Update penalty parameter
       τ₊ = max(τ + τmin, norm(y, 1))
       if extrapolate!(x, solver, τ₊, τ)
@@ -434,16 +417,23 @@ function SolverCore.solve!(
       set_penalty!(solver, τ)
       stalled = τ > τmax
 
+      # Initialize regularization parameter
+      σk = get_sigma(solver.substats)
+
       # Subsolver: Activate the aggressive regularization parameter update if sigma is too small
       first_increase = true
 
       # Add a relative tolerance for the subsolver
-      dual_ktol = dual_tol
+      dual_ktol = max(dual_tol, 10 * μ_barrier)
+      compl_ktol = max(compl_tol, 10 * μ_barrier)
       set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)
       dual_krtol = μ
+      compl_krtol = μ
+    else
+      # Update barrier parameter
+      μ_barrier₊ = max(min(μ_compl * μ_barrier, μ_barrier^(3//2)), compl_tol / 10)
 
-      # Reset barrier parameter
-      set_barrier!(solver, compl_ktol_init)
+      set_barrier!(solver, μ_barrier₊)
       update_barrier_gradient!(solver, μ_barrier)
       set_gradient!(solver, get_gradient(solver.subsolver))
       set_solver_specific!(
@@ -451,62 +441,30 @@ function SolverCore.solve!(
         :smooth_obj,
         fx + get_barrier_obj(solver, x),
       )
+      μ_barrier = μ_barrier₊
 
-    elseif compl_is_max && (μ_barrier > compl_tol || compl_feas > compl_tol) ## Decrease barrier
-
-      # Case 1: μ is too small but complementarity is not.
-      # Update μ below the tolerance to force the subsolver to reach the complementarity tolerance.
-      if μ_barrier ≤ compl_tol && compl_feas > compl_tol
-
-        compl_ktol = μ_compl * μ_barrier
-
-        # Subsolver: Impose complementarity decrease
-        compl_decrease = true
-
-        # Case 2: Regular update of μ, tied to the complementarity feasibility.
-      else
-        compl_ktol =
-          max(min(μ_compl * μ_barrier, μ_barrier^(3//2)), min(compl_tol, μ_barrier))
-      end
-      set_barrier!(solver, compl_ktol)
-
-      # Update objective and gradient to reflect the new barrier parameter.
-      update_barrier_gradient!(solver, μ_barrier)
-      set_gradient!(solver, get_gradient(solver.subsolver))
-      set_solver_specific!(
-        solver.substats,
-        :smooth_obj,
-        fx + get_barrier_obj(solver, x),
-      )
-
-      # Subsolver: Activate the aggressive regularization parameter update if sigma is too small
-      first_increase = true
-
-      # Update subsolver tolerance
-      dual_ktol = max(10 * compl_ktol, dual_tol)
+      # Tighten tolerances
+      primal_ktol = max(μ*primal_feas, 10 * μ_barrier, primal_tol)
+      dual_ktol = max(μ*dual_feas, 10 * μ_barrier, dual_tol)
+      compl_ktol = max(μ*compl_feas, 10 * μ_barrier, compl_tol)
+      dual_krtol = T(0)
+      set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
       set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)
-      dual_krtol = T(0)
 
-      # Reset primal tolerance to its initial value
-      primal_ktol = one(primal_tol)
-      set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
+      # Initialize regularization parameter
+      σk = get_sigma(solver.substats)
 
-    else ## Tigthen tolerances
+      # Subsolver: Do not impose primal decrease
+      primal_decrease = false
 
-      primal_ktol = max(μ*primal_feas, primal_tol)
-      dual_ktol = max(μ*dual_feas, dual_tol)
-      dual_krtol = T(0)
-      set_solver_specific!(solver.substats, :primal_ktol, primal_ktol)
-      set_solver_specific!(solver.substats, :dual_ktol, dual_ktol)      
+      # Subsolver: Deactivate the aggressive regularization parameter update if sigma is too small
+      first_increase = false
     end
 
-    # Initialize regularization parameter
-    σk = get_sigma(solver.substats)
-
     # Check whether the primal feasibility has decreased. If not, increase the penalty parameter more aggressively.
-    if (primal_feas > primal_ktol && hx_prev < hx) ||
-       (stats.iter % 10 == 0 && stats.iter > 0)
-      τmin *= 100
+    if primal_feas > primal_ktol && hx_prev < hx
+      τmin *= 10
+      set_status!(solver.substats, :unknown)
     end
 
     solved = dual_feas ≤ dual_tol && primal_feas ≤ primal_tol && compl_feas ≤ compl_tol
