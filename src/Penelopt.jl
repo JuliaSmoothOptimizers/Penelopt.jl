@@ -31,7 +31,8 @@ include("types/norm/NormL2.jl")
 include("types/norm/CompositeNormL2.jl")
 include("types/norm/ShiftedCompositeNormL2.jl")
 
-include("types/SmoothReLU.jl")
+include("types/barrier/LogBarrier.jl")
+include("types/barrier/BarrierProblem.jl")
 
 include("types/pre-processing/FixedVariable.jl")
 
@@ -41,7 +42,6 @@ include("linear_algebra/mumps.jl")
 include("linear_algebra/lapack.jl")
 include("linear_algebra/lapack_workspace.jl")
 
-include("types/IRPenalizedProblem.jl")
 include("types/PenalizedProblem.jl")
 include("types/ShiftedPenalizedProblem.jl")
 include("types/Watchdog.jl")

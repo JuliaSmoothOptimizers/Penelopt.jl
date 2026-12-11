@@ -137,36 +137,10 @@ function initialize_multipliers!(
   set_solver_specific!(r2n_stats, :n_fact, get_n_fact(ls_workspace))
 end
 
-function kkt_bound_feas!(solver::L2PenaltySolver)
-  x, nlp = solver.x, solver.subpb
-
-  ineq_relax_nlp = find_model(IRPenalizedProblem, nlp)
-  @assert !isnothing(ineq_relax_nlp) "InequalityRelaxationModel not found in model hierarchy."
-
-  feas = zero(eltype(x))
-  for i in eachindex(x)
-    l, u = ineq_relax_nlp.model.meta.lvar[i], ineq_relax_nlp.model.meta.uvar[i]
-    feas = max(feas, max(x[i] - u, zero(eltype(x))))
-    feas = max(feas, max(l - x[i], zero(eltype(x))))
-  end
-
-  return feas
-end
-
 function kkt_compl_feas!(solver::L2PenaltySolver)
-  x, nlp = solver.x, solver.subpb
-  z_l, z_u = get_bound_multipliers!(solver, x)
-  ineq_relax_nlp = find_model(IRPenalizedProblem, nlp)
-  @assert !isnothing(ineq_relax_nlp) "InequalityRelaxationModel not found in model hierarchy."
-
-  feas = zero(eltype(x))
-  for i in eachindex(x)
-    l, u = ineq_relax_nlp.model.meta.lvar[i], ineq_relax_nlp.model.meta.uvar[i]
-    isfinite(l) && x[i] >= l && (feas = max(feas, z_l[i] * (x[i] - l)))
-    isfinite(u) && x[i] <= u && (feas = max(feas, z_u[i] * (u - x[i])))
-  end
-
-  return feas
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+  return complementarity(barrier_nlp.h, solver.x)
 end
 
 function kkt_dual_feas!(solver::L2PenaltySolver{T}) where {T}
@@ -181,4 +155,55 @@ function least_square_dual_feas!(solver::L2PenaltySolver{T}) where {T}
   dual_res .= g
   mul!(dual_res, J', y, one(T), one(T))
   return norm(dual_res, Inf)
+end
+
+function move_to_interior!(
+  solver::L2PenaltySolver,
+  x::AbstractVector;
+  κ₁ = eltype(x)(1e-2),
+  κ₂ = eltype(x)(1e-2),
+)
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+
+  for i in eachindex(x)
+    l, u = barrier_nlp.h.l[i], barrier_nlp.h.u[i]
+    if isfinite(l) && !isfinite(u)
+      x[i] = max(x[i], l + κ₁ * max(one(eltype(x)), abs(l)))
+    elseif !isfinite(l) && isfinite(u)
+      x[i] = min(x[i], u - κ₂ * max(one(eltype(x)), abs(u)))
+    elseif isfinite(l) && isfinite(u)
+      pl = min(κ₁ * max(one(eltype(x)), abs(l)), κ₂ * (u - l))
+      pu = min(κ₁ * max(one(eltype(x)), abs(u)), κ₂ * (u - l))
+      x[i] = clamp(x[i], l + pl, u - pu)
+    end
+  end
+end
+
+function initialize_slack_variables!(solver::L2PenaltySolver, x::AbstractVector)
+
+  slack_model = find_model(SlackModel, solver.subpb)
+  isnothing(slack_model) && return
+
+  c = get_constraints(solver) # (c(x), g(x) - s)
+  n = get_nvar(slack_model.model)
+  meta = slack_model.model.meta
+  ns = get_nvar(slack_model) - get_nvar(slack_model.model)
+  s = view(x, (length(x) - ns + 1):length(x))
+
+  k = 0
+  for J in (meta.jlow, meta.jupp, meta.jrng), j in J
+    k += 1
+    c[j] += s[k]          # c[j] = g_j(x)
+    s[k] = c[j]           # slack starts at g_j(x)
+  end
+
+  move_to_interior!(solver, x)                   # clamp the slacks into their bounds
+
+  k = 0
+  for J in (meta.jlow, meta.jupp, meta.jrng), j in J
+    k += 1
+    c[j] -= s[k]          # c[j] = g_j(x) - s_k (nonzero only where the clamp moved s_k)
+  end
+
 end

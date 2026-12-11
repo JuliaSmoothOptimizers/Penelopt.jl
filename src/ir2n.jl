@@ -9,9 +9,11 @@ mutable struct PenaltyR2NSolver{
 } <: AbstractOptimizationSolver
   xk::V
   y::V
+  y_prev::V
   dual_res::V
   xkn::V
   s::V
+  s_full::V
   m_fh_hist::V
   subsolver::ST
   subpb::PB
@@ -29,9 +31,11 @@ function PenaltyR2NSolver(
   xk = similar(x0)
   ∇fk = similar(x0)
   y = zeros(T, get_ncon(penalty_nlp))
+  y_prev = similar(y)
   dual_res = similar(x0)
   xkn = similar(x0)
   s = similar(x0)
+  s_full = similar(s)
 
   m_fh_hist = fill(T(-Inf), m_monotone - 1)
 
@@ -47,9 +51,11 @@ function PenaltyR2NSolver(
   return PenaltyR2NSolver{T,V,typeof(subsolver),typeof(subpb),typeof(checkpoint)}(
     xk,
     y,
+    y_prev,
     dual_res,
     xkn,
     s,
+    s_full,
     m_fh_hist,
     subsolver,
     subpb,
@@ -74,6 +80,8 @@ function SolverCore.solve!(
   x::V = reg_nlp.model.meta.x0,
   atol::T = √eps(T),
   rtol::T = √eps(T),
+  compl_atol::T = √eps(T),
+  compl_rtol::T = √eps(T),
   print_level::Int = 0,
   r2n_verbose::Int = 1,
   r2n_max_iter::Int = 1000,
@@ -84,7 +92,7 @@ function SolverCore.solve!(
   σk::T = -one(T), # < 0 -> fallback to max(r2n_σ0, r2n_σmin)
   r2n_η1::T = √√eps(T),
   r2n_η2::T = isnothing(find_model(QuasiNewtonModel{T,V}, reg_nlp)) ? T(0.1) : T(0.9),
-  r2n_η3::T = T(0.9),
+  r2n_η3::T = r2n_η2,
   r2n_γ::T = T(3),
   r2n_watchdog::Bool = isnothing(find_model(NullHessianModel{T,V}, reg_nlp)),
   r2n_watchdog_max_iter::Int = 10,
@@ -116,6 +124,7 @@ function SolverCore.solve!(
   !is_shifted && shift!(mk, xk)
 
   ∇fk = solver.subpb.model.data.c
+  barrier = find_model(AbstractBarrierProblem, reg_nlp).h
   xkn = solver.xkn
   s, y, dual_res = solver.s, solver.y, solver.dual_res
   m_fh_hist = solver.m_fh_hist
@@ -129,6 +138,7 @@ function SolverCore.solve!(
   # initialize parameters
   hk = !is_shifted ? h(xk) : h.h(ψ.b)
   h0 = copy(hk)
+  c0 = get_complementarity(solver, xk)
   fk = !is_shifted ? obj(nlp, xk) : stats.solver_specific[:smooth_obj]
 
   # Initialize stats
@@ -182,20 +192,23 @@ function SolverCore.solve!(
   while !done
 
     # Check stopping criteria
-    dual_res .= ∇fk
-    mul!(dual_res, ψ.A', y, one(T), one(T))
     set_primal_residual!(stats, norm(ψ.b, Inf))
-    set_dual_residual!(stats, norm(dual_res, Inf))
-    solved = stats.dual_feas ≤ atol
+    compute_dual_feas!(solver, stats)
+    μ_compl_feas = complementarity(barrier, xk; μ = barrier.μ)
+
+    solved =
+      stats.dual_feas ≤ atol && μ_compl_feas ≤ compl_atol
 
     if stats.iter == 0
       atol += stats.dual_feas * rtol
       atol = min(atol, one(T))
       set_solver_specific!(stats, :dual_ktol, atol)
+
+      compl_atol += μ_compl_feas * compl_rtol
+      compl_atol = min(compl_atol, one(T))
     end
 
     solved = primal_decrease ? solved && hk < h0 : solved
-    solved = solved && !is_active(watchdog_checkpoint)
 
     if solved
       set_status!(stats, :first_order)
@@ -234,7 +247,20 @@ function SolverCore.solve!(
       kwargs...,
     )
 
-    while solver.substats.status == :exception
+    solver.y_prev .= y
+    get_primal_dual_sol!(s, y, solver.subsolver)
+    solver.s_full .= s
+
+    while solver.substats.status == :exception || !check_fraction_to_boundary(solver, xk, s)
+
+      is_pos_def = Bool(solver.substats.solver_specific[:is_pos_def])
+      if solver.substats.status != :exception
+        check_fraction_to_boundary(solver, xk, s; move_to_interior = true) # apply the same to y ?
+        α = norm(s) / norm(solver.s_full)
+        y .= solver.y_prev .+ α .* (y .- solver.y_prev)
+        break
+      end
+
       solver.subpb.model.data.σ *= ms_μσ
       solver.subpb.model.data.σ >= ms_σmax && break
       solve!(
@@ -248,11 +274,13 @@ function SolverCore.solve!(
         kwargs...,
         ms_α0 = solver.substats.solver_specific[:alpha_min],
       )
+
+      get_primal_dual_sol!(s, y, solver.subsolver)
+      solver.s_full .= s          # add this
     end
 
-    get_primal_dual_sol!(s, y, solver.subsolver)
     σk = solver.subpb.model.data.σ
-
+    
     # Step acceptance
     xkn .= xk .+ s
     fkn, hkn = obj(nlp, xkn), h(xkn)
@@ -263,6 +291,7 @@ function SolverCore.solve!(
       (m_monotone > 1) && !is_active(watchdog_checkpoint) ? maximum(m_fh_hist) : fk + hk
     Δobj = fhmax - (fkn + hkn) + max(1, abs(fhmax)) * 10 * eps(T)
     Δmod = fhmax - (fk + mks) + max(1, abs(fhmax)) * 10 * eps(T)
+
 
     ρk = Δmod < 0 ? 0 : Δobj / Δmod
     ρk = isfinite(Δobj) && isfinite(Δmod) ? ρk : -T(Inf)
@@ -278,6 +307,7 @@ function SolverCore.solve!(
     ρk = pos_def_check ? ρk : zero(T)
 
     if r2n_η1 ≤ ρk < Inf
+      update_bound_multipliers!(solver, xk, solver.s_full)
       xk .= xkn
 
       #update functions
@@ -295,23 +325,16 @@ function SolverCore.solve!(
       if first_increase
         σk = max(sqrt(stats.dual_feas), σk * r2n_γ)
         first_increase = false
-      elseif r2n_watchdog && ρk > -1 / eps(T) && !is_active(watchdog_checkpoint)
+      elseif r2n_watchdog && ρk > -1 / eps(T) && !is_active(watchdog_checkpoint) && isfinite(fkn) && isfinite(hkn)
 
         # Check acceptance w.r.t f
         # Predicted decrease: f - (f + ∇fᵀs) = -∇fᵀs
-        pk, pkn = get_ir_obj(solver, xk), get_ir_obj(solver, xkn)
-        pgk = get_ir_grad!(solver, xk)
-
-        fk_obj, fkn_obj = fk - pk, fkn - pkn
-        ∇fk .-= pgk
-
         d∇fks = dot(∇fk, s)
         fρk =
           d∇fks <= 0 ?
-          (fk_obj - fkn_obj + max(1, abs(fk)) * 10 * eps(T))/(
+          (fk - fkn + max(1, abs(fk)) * 10 * eps(T))/(
             -d∇fks + max(1, abs(fk)) * 10 * eps(T)
           ) : zero(T)
-        ∇fk .+= pgk
 
         # Check acceptance w.r.t. h
         # Predicted decrease: τ‖c‖ - τ‖c + Js‖ = hk - ψ(s)
@@ -322,15 +345,7 @@ function SolverCore.solve!(
             dψks + max(1, abs(hk)) * 10 * eps(T)
           ) : zero(T)
 
-        # Check acceptance w.r.t. the inequality relaxation model
-        d∇pks = dot(pgk, s)
-        pρk =
-          (d∇pks >= 0 && pk != pkn) ?
-          (pk - pkn + max(1, abs(pk)) * 10 * eps(T))/(
-            d∇pks + max(1, abs(pk)) * 10 * eps(T)
-          ) : zero(T)
-
-        if (r2n_η3 ≤ fρk < Inf || r2n_η3 ≤ hρk < Inf || r2n_η3 ≤ pρk < Inf) # Activate watchdog
+        if r2n_η3 ≤ fρk < Inf || r2n_η3 ≤ hρk < Inf # Activate watchdog
           activate!(watchdog_checkpoint)
           save!(watchdog_checkpoint, mk, xk, y, stats)
           watchdog_checkpoint.m_fh_hist .= m_fh_hist
@@ -341,6 +356,7 @@ function SolverCore.solve!(
           ckn = h.b
 
           shift!(mk, xk, y = y, c = ckn)
+          update_bound_multipliers!(solver, xk, solver.s_full)
 
         else
           σk = σk * r2n_γ
@@ -486,15 +502,52 @@ shift!(solver::PenaltyR2NSolver, x::AbstractVector; kwargs...) =
   shift!(solver.subpb, x; kwargs...)
 
 function get_ir_obj(solver::PenaltyR2NSolver, x::AbstractVector)
-  ir_nlp = find_model(IRPenalizedProblem, solver.subpb.parent)
+  ir_nlp = find_model(BarrierProblem, solver.subpb.parent)
   @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
   return obj(ir_nlp.h, x)
 end
 
 function get_ir_grad!(solver::PenaltyR2NSolver, x::AbstractVector)
   v = solver.subpb.model.data.v .= zero(eltype(x)) # Use preallocated buffer
-  ir_nlp = find_model(IRPenalizedProblem, solver.subpb.parent)
+  ir_nlp = find_model(BarrierProblem, solver.subpb.parent)
   @assert !isnothing(ir_nlp) "InequalityRelaxationModel not found in model hierarchy."
   add_grad!(ir_nlp.h, x, v)
   return v
+end
+
+function update_bound_multipliers!(solver::PenaltyR2NSolver, x, s)
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb.parent)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+  update_bound_multipliers!(barrier_nlp, x, s)
+end
+
+function get_complementarity(solver::PenaltyR2NSolver, x::AbstractVector)
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb.parent)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+  return complementarity(barrier_nlp.h, x)
+end
+
+function check_fraction_to_boundary(solver::PenaltyR2NSolver, x, s; move_to_interior = false)
+  barrier_nlp = find_model(AbstractBarrierProblem, solver.subpb.parent)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+  return check_fraction_to_boundary(barrier_nlp.h, x, s; move_to_interior = move_to_interior)
+end
+
+"""
+    compute_dual_feas!(solver::PenaltyR2NSolver, stats)
+
+Compute the dual residuals at `solver.xk` with the multipliers `solver.y` and the bound
+multipliers of the barrier.
+"""
+function compute_dual_feas!(solver::PenaltyR2NSolver{T}, stats) where {T}
+  # Retrieve workspace
+  mk, dual_res = solver.subpb, solver.dual_res
+  barrier_nlp = find_model(AbstractBarrierProblem, mk.parent)
+  @assert !isnothing(barrier_nlp) "AbstractBarrierProblem not found in model hierarchy."
+
+  dual_res .= mk.model.data.c                       # ∇f + ∇φ(x; μ)
+  mul!(dual_res, mk.h.A', solver.y, one(T), one(T))
+  dual_residual_with_multipliers!(dual_res, barrier_nlp.h, solver.xk) # ∇f + Jᵀy - z_l + z_u
+  set_dual_residual!(stats, norm(dual_res, Inf))
+  return stats.dual_feas
 end

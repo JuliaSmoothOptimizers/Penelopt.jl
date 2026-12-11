@@ -82,7 +82,7 @@ function ShiftedL2PenalizedProblem(
 
   Bi, Bj = hess_structure(nlp)
   Bv = hess_coord(nlp, x, y)
-  B = SparseMatrixCOO(n, n, Bi, Bj, Bv)
+  B = SparseMatrixCOO{T,eltype(Bi)}(n, n, Bi, Bj, Bv)
 
   φ = QuadraticModel(∇f, B, x0 = x, regularize = true)
 
