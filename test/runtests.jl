@@ -24,7 +24,7 @@ include("instances/instance-generator.jl")
 end
 
 include("test-equality-rhs.jl")
-include("test-moi.jl")
+include("MOI_wrapper.jl")
 
 @testset "quasi-Newton" begin
   include("test-quasi-newton.jl")
