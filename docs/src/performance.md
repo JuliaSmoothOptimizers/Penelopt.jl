@@ -70,7 +70,7 @@ The fields for the `L2PenaltySolver` are:
 | `x` | `V` | current outer iterate $x_k$ |
 | `xn` | `V` | (*internal*) trial/next iterate buffer |
 | `y` | `V` | current Lagrange multiplier estimate $y_k$ |
-| `cn` | `V` | (*internal*) buffer for the equality residuals at a trial point |
+| `cn` | `V` | (*internal*) buffer for the constraint values at a trial point |
 | `dual_res` | `V` | buffer for the dual residual $\nabla f(x_k) + J(x_k)^Ty_k$ |
 | `s` | `V` | (*internal*) buffer for the computed step |
 | `s0` | `V` | (*internal*) buffer used when computing least-squares multipliers |
@@ -146,16 +146,6 @@ solution_full = Penelopt.recover_full_solution(nlp_no_fixed, stats.solution)
 
 For an equality `c(x) = b`, both `L2Penalty` and the preallocated `L2PenaltySolver`
 use the residual `c(x) - b` directly. Pass the original constraint and its right-hand side.
-
-```@example shifted
-using ADNLPModels, Penelopt
-
-nlp = ADNLPModel(x -> sum(abs2, x), zeros(2), x -> [sum(x)], [2.0], [2.0])
-solver = L2PenaltySolver(nlp)
-stats = PeneloptExecutionStats(nlp)
-solve!(solver, nlp, stats)
-stats.solution
-```
 
 ## Quasi-Newton Approximations
 
