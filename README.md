@@ -35,8 +35,8 @@ The solver is based on the exact [penalty algorithm](https://en.wikipedia.org/wi
 
 ## Using Penelopt with JuMP
 
-Use `NLPModelsJuMP.Optimizer` with `Penelopt.L2PenaltySolver` for equality-constrained
-minimization problems with free variables.
+With `NLPModelsJuMP#main`, set the solver to `Penelopt.L2Penalty` for
+equality-constrained minimization problems with free or fixed variables.
 
 ```julia
 using JuMP
@@ -44,7 +44,7 @@ import NLPModelsJuMP
 import Penelopt
 
 model = Model(NLPModelsJuMP.Optimizer)
-set_attribute(model, "solver", Penelopt.L2PenaltySolver)
+set_attribute(model, "solver", Penelopt.L2Penalty)
 @variable(model, x)
 @variable(model, y)
 @constraint(model, x + y == 2)
@@ -54,9 +54,6 @@ optimize!(model)
 termination_status(model)  # LOCALLY_SOLVED
 value(x), value(y)         # approximately (1.0, 1.0)
 ```
-
-For models with fixed variables, use
-`Penelopt.L2Penalty(NLPModelsJuMP.MathOptNLPModel(model))` as in the [JuMP tutorial](docs/src/tutorials/JuMP.md).
 
 ## How to Cite
 

@@ -5,7 +5,7 @@ using Test
 
 @testset "MathOptInterface" begin
   model = MOI.instantiate(NLPModelsJuMP.Optimizer, with_bridge_type = Float64)
-  MOI.set(model, MOI.RawOptimizerAttribute("solver"), Penelopt.L2PenaltySolver)
+  MOI.set(model, MOI.RawOptimizerAttribute("solver"), Penelopt.L2Penalty)
   MOI.set(model, MOI.Silent(), true)
   config = MOI.Test.Config(
     atol = 1e-6,
