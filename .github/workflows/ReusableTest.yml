@@ -47,12 +47,12 @@ jobs:
       - name: Use Julia cache
         uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
-      - name: Install NLPModelsJuMP main on Julia versions without [sources] support
+      - name: Install NLPModelsJuMP bl/min_max on Julia versions without [sources] support
         shell: julia --color=yes --project=. {0}
         run: |
           using Pkg
           if VERSION < v"1.11"
-            Pkg.add(name = "NLPModelsJuMP", rev = "main")
+            Pkg.add(name = "NLPModelsJuMP", rev = "bl/min_max")
           end
       - uses: julia-actions/julia-runtest@v1
       - uses: julia-actions/julia-processcoverage@v1

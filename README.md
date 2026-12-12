@@ -35,8 +35,8 @@ The solver is based on the exact [penalty algorithm](https://en.wikipedia.org/wi
 
 ## Using Penelopt with JuMP
 
-With `NLPModelsJuMP#main`, set the solver to `Penelopt.L2Penalty` for
-equality-constrained minimization problems with free or fixed variables.
+With `NLPModelsJuMP#bl/min_max`, set the solver to `Penelopt.L2Penalty` for
+equality-constrained problems with free or fixed variables.
 
 ```julia
 using JuMP
