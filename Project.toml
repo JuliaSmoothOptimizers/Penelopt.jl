@@ -24,7 +24,7 @@ PeneloptHSLExt = "HSL"
 PeneloptLDLFactorizationsExt = "LDLFactorizations"
 
 [sources]
-NLPModelsJuMP = {url = "https://github.com/JuliaSmoothOptimizers/NLPModelsJuMP.jl.git", rev = "bl/min_max"}
+NLPModelsJuMP = {url = "https://github.com/JuliaSmoothOptimizers/NLPModelsJuMP.jl.git", rev = "main"}
 
 [compat]
 ADNLPModels = "0.8.13"
