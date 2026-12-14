@@ -21,8 +21,9 @@ function certify_local_infeasibility(
 )
   model = FeasibilityFormNLS(FeasibilityResidual(nlp))
 
-  # r₀ = c(x̄), so the F(x) - r = 0 block is satisfied at x0
-  x0 = vcat(xbar, cons(nlp, xbar))
+  # The residual of FeasibilityResidual is F(x) = c(x) - c_L.
+  # r₀ = F(x̄), so the F(x) - r = 0 block is satisfied at x0
+  x0 = vcat(xbar, cons(nlp, xbar) - nlp.meta.lcon)
 
   saved = deepcopy(nlp.counters)
   stats = try
@@ -56,7 +57,7 @@ function certify_local_infeasibility(
   n = nlp.meta.nvar
   xsol = stats.solution[1:n]
   tr_residual = norm(jprod(nlp, xbar, xsol - xbar)) # ||J(x̄)(x - x̄)||
-  primal_feas = norm(cons(nlp, xsol))
+  primal_feas = norm(cons(nlp, xsol) - nlp.meta.lcon) # ||c(x) - c_L||
 
   if tr_residual > Δ
     @warn "Local infeasibility check for $(nlp.meta.name) was inconclusive (Δ = $Δ may be too small)"

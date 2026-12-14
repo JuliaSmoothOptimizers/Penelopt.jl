@@ -2,7 +2,7 @@ name: Save benchmarks on main
 
 on:
   push:
-    branches: [main]
+    branches: [main, add-bounds] # baseline branches
     paths:
       - "src/**"
       - "benchmark/**"
