@@ -7,7 +7,13 @@ include(joinpath(@__DIR__, "utils", "infeasibility-checker.jl"))
 const BENCHMARK_TOL = 1e-6
 const BENCHMARK_MAX_TIME = 300.0
 
-problem_names = CUTEst.select_sif_problems(min_con = 1)
+problem_names = CUTEst.select_sif_problems(
+  min_con = 1,
+  custom_filter = meta -> (
+    meta["variables"]["number"] - meta["variables"]["fixed"] >=
+    meta["constraints"]["equality"]
+  ),
+)
 
 # `select_sif_problems` iterates over a Dict: sort so that every run assigns the
 # problems to the same splits and stores the results in the same order.

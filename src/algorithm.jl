@@ -338,6 +338,7 @@ function SolverCore.solve!(
       max_eval = max_eval,
       max_time = max_time,
       max_iter = max_iter - 1,
+      exception = any(isnan, x) || any(isnan, y),
     ),
   )
 
@@ -503,6 +504,7 @@ function SolverCore.solve!(
         max_time = max_time,
         max_iter = max_iter - 1,
         stalled = stalled,
+        exception = any(isnan, x) || any(isnan, y),
       ),
     )
 
