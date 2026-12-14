@@ -7,31 +7,23 @@ include(joinpath(@__DIR__, "utils", "infeasibility-checker.jl"))
 const BENCHMARK_TOL = 1e-6
 const BENCHMARK_MAX_TIME = 300.0
 
-problem_names = CUTEst.select_sif_problems(
-  min_con = 1,
-  only_equ_con = true,
-  custom_filter = meta -> (
-    meta["variables"]["number"] >= meta["constraints"]["number"] &&
-    meta["variables"]["free"] + meta["variables"]["fixed"] == meta["variables"]["number"]
-  ),
-)
+problem_names = CUTEst.select_sif_problems(min_con = 1)
+
+# `select_sif_problems` iterates over a Dict: sort so that every run assigns the
+# problems to the same splits and stores the results in the same order.
+sort!(problem_names)
 
 # Speedup benchmark time for exact Hessian.
-# Split problems across 2 runners.
+# Split problems across n runners.
 split = parse(Int, get(ENV, "CUTEST_SPLIT", "1"))
-n_splits = 2
+n_splits = parse(Int, get(ENV, "CUTEST_N_SPLITS", "1"))
 
 @assert 1 <= split <= n_splits
 
-problem_names = collect(problem_names)
+# Round-robin assignment, so that the large problems are spread across the splits.
+problem_names = problem_names[split:n_splits:end]
 
-n = length(problem_names)
-first = fld((split - 1) * n, n_splits) + 1
-last = fld(split * n, n_splits)
-
-problem_names = problem_names[first:last]
-
-@info "Running CUTEst split $split/$n_splits: problems $first:$last ($(length(problem_names)) problems)"
+@info "Running CUTEst split $split/$n_splits ($(length(problem_names)) problems)"
 
 problem_list = (CUTEstModel(name) for name in problem_names)
 
@@ -50,13 +42,6 @@ solvers = Dict(
       )
 
       set_solver_specific!(stats, :certified_infeasible, false)
-      if stats.status == :infeasible
-        set_solver_specific!(
-          stats,
-          :certified_infeasible,
-          certify_local_infeasibility(nlp, stats.solution),
-        )
-      end
       return stats
     end,
 )

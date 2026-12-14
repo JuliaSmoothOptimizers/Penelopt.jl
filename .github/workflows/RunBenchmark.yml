@@ -14,13 +14,16 @@ jobs:
 
     runs-on: windows-latest
 
+    # TODO: remove the false when we merge add-bounds.
     if: >
+      false && (
       github.event_name != 'pull_request' ||
       (contains(github.event.pull_request.labels.*.name, 'run CUTEst benchmark') &&
-       (github.event.action != 'labeled' || github.event.label.name == 'run CUTEst benchmark'))
+       (github.event.action != 'labeled' || github.event.label.name == 'run CUTEst benchmark')))
 
     env:
       CUTEST_SPLIT: ${{ matrix.split }}
+      CUTEST_N_SPLITS: ${{ strategy.job-total }}
 
     steps:
       - uses: actions/checkout@v7
@@ -58,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        split: [1, 2]
+        split: [1, 2, 3, 4, 5, 6, 7, 8]
 
     runs-on: windows-latest
 
@@ -69,6 +72,7 @@ jobs:
 
     env:
       CUTEST_SPLIT: ${{ matrix.split }}
+      CUTEST_N_SPLITS: ${{ strategy.job-total }}
 
     steps:
       - uses: actions/checkout@v7
@@ -102,14 +106,13 @@ jobs:
           if-no-files-found: error
 
   Compare:
-    needs: [Benchmark-LBFGS, Benchmark-Exact-Hessian]
+    needs: [Benchmark-Exact-Hessian]
 
     runs-on: windows-latest
 
     # Only for a labeled pull_request - not workflow_call (e.g.
     # SaveBenchmark.yml).
     if: >
-      needs.Benchmark-LBFGS.result == 'success' &&
       needs.Benchmark-Exact-Hessian.result == 'success' &&
       github.event_name == 'pull_request' &&
       contains(github.event.pull_request.labels.*.name, 'run CUTEst benchmark')
@@ -156,27 +159,7 @@ jobs:
           gh run download "$REF_RUN_ID" \
             --dir artifacts/reference
 
-      - name: Download latest ipopt benchmark
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          REF_RUN_ID=$(gh run list \
-            --workflow RunIpoptBenchmark.yml \
-            --status success \
-            --limit 1 \
-            --json databaseId \
-            --jq '.[0].databaseId')
-
-          if [ -z "$REF_RUN_ID" ]; then
-            echo "::error::No successful RunIpoptBenchmark.yml run found"
-            exit 1
-          fi
-
-          echo "Found RunIpoptBenchmark run id: $REF_RUN_ID"
-
-          gh run download "$REF_RUN_ID" \
-            --dir artifacts/ipopt
+      # TODO: add IPOPT back
 
       - name: Show artifacts
         run: |
