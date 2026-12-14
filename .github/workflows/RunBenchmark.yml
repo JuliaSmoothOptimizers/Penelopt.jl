@@ -131,24 +131,27 @@ jobs:
           path: artifacts/current
           merge-multiple: true
 
-      - name: Download latest saved benchmark (reference)
+      - name: Download latest saved benchmark of the base branch (reference)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Target branch of the PR (e.g. main or add-bounds).
+          BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
           REF_RUN_ID=$(gh run list \
             --workflow SaveBenchmark.yml \
+            --branch "$BASE_REF" \
             --status success \
             --limit 1 \
             --json databaseId \
             --jq '.[0].databaseId')
 
           if [ -z "$REF_RUN_ID" ]; then
-            echo "::error::No successful SaveBenchmark.yml run found"
+            echo "::error::No successful SaveBenchmark.yml run found on branch $BASE_REF"
             exit 1
           fi
 
-          echo "Found SaveBenchmark run id: $REF_RUN_ID"
+          echo "Found SaveBenchmark run id: $REF_RUN_ID (branch: $BASE_REF)"
 
           gh run download "$REF_RUN_ID" \
             --dir artifacts/reference
