@@ -94,4 +94,40 @@ function NLPModels.jac_nln_coord!(nlp::SlackModel, x::AbstractVector, vals::Abst
   return vals
 end
 
+# Fix for FIXME
+function _slack_order(meta::AbstractNLPModelMeta)
+  islin = falses(meta.ncon)
+  islin[meta.lin] .= true
+  lin, nln = j -> islin[j], j -> !islin[j]
+  return [
+    filter(lin, meta.jlow); filter(lin, meta.jupp); filter(lin, meta.jrng);
+    filter(nln, meta.jlow); filter(nln, meta.jupp); filter(nln, meta.jrng)
+  ]
+end
+
+function NLPModelsModifiers.slack_meta(
+  meta::NLPModelMeta{T,S};
+  name = meta.name * "-slack",
+) where {T,S}
+  sm = invoke(NLPModelsModifiers.slack_meta, Tuple{AbstractNLPModelMeta{T,S}}, meta; name = name)
+  J = _slack_order(meta)
+  return NLPModelMeta{T,S}(
+    sm.nvar,
+    x0 = sm.x0,
+    lvar = [meta.lvar; meta.lcon[J]],
+    uvar = [meta.uvar; meta.ucon[J]],
+    ncon = sm.ncon,
+    lcon = sm.lcon,
+    ucon = sm.ucon,
+    y0 = sm.y0,
+    nnzj = sm.nnzj,
+    nnzh = sm.nnzh,
+    lin = sm.lin,
+    lin_nnzj = sm.lin_nnzj,
+    nln_nnzj = sm.nln_nnzj,
+    name = sm.name,
+    minimize = sm.minimize,
+  )
+end
+
 end
