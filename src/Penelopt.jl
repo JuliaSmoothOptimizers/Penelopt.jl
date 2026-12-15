@@ -54,4 +54,44 @@ include("algorithm.jl")
 
 include("extrapolate.jl")
 include("feas_computer.jl")
+
+# Fix for https://github.com/JuliaSmoothOptimizers/CUTEst.jl/issues/493 FIXME
+function _nln_entries(model::AbstractNLPModel)
+  rows, cols = jac_structure(model)
+  rel = zeros(Int, model.meta.ncon)
+  rel[model.meta.nln] .= 1:(model.meta.nnln)
+  keep = findall(r -> rel[r] > 0, rows)
+  return keep, rel[rows[keep]], cols[keep]
+end
+
+function NLPModels.jac_nln_structure!(
+  nlp::SlackModel,
+  rows::AbstractVector{<:Integer},
+  cols::AbstractVector{<:Integer},
+)
+  invoke(
+    jac_nln_structure!,
+    Tuple{NLPModelsModifiers.SlackModels,AbstractVector{<:Integer},AbstractVector{<:Integer}},
+    nlp,
+    rows,
+    cols,
+  ) # fills the slack entries
+  _, r, c = _nln_entries(nlp.model)
+  rows[1:length(r)] .= r
+  cols[1:length(c)] .= c
+  return rows, cols
+end
+
+function NLPModels.jac_nln_coord!(nlp::SlackModel, x::AbstractVector, vals::AbstractVector)
+  @lencheck nlp.meta.nvar x
+  @lencheck nlp.meta.nln_nnzj vals
+  model = nlp.model
+  keep, _, _ = _nln_entries(model)
+  vals[1:length(keep)] .= view(jac_coord(model, view(x, 1:(model.meta.nvar))), keep)
+  vals[(length(keep) + 1):end] .= -1
+  decrement!(model, :neval_jac) # keep the counters as before
+  increment!(model, :neval_jac_nln)
+  return vals
+end
+
 end
